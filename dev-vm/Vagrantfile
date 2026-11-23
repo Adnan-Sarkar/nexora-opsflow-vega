@@ -1,0 +1,38 @@
+# -*- mode: ruby -*-
+# Nexora OpsFlow - Team T06 Vega - DEV VM (Handbook 3.2, Redmine D1-05)
+#
+# vagrant up      -> Ubuntu VM with a single-node K3s cluster, no manual steps
+# vagrant destroy -> removes it; vagrant up rebuilds it identically from code
+
+VM_NAME   = "nexora-vega-dev"
+VM_IP     = "192.168.56.10"   # VirtualBox host-only network; reachable from this laptop only
+VM_CPUS   = 4                 # Handbook 3.2 recommendation; actual size + reason recorded in DR-1
+VM_MEMORY = 8192              # MB
+# K3s version: leave empty for the first run (installs the current stable release),
+# then set it to the version printed at the end of provisioning, e.g. "v1.xx.y+k3s1",
+# so every rebuild installs exactly the same version (decision recorded in DR-1).
+K3S_VERSION = ""
+
+Vagrant.configure("2") do |config|
+  config.vm.box              = "bento/ubuntu-24.04"
+  config.vm.box_check_update = false
+  config.vm.hostname         = VM_NAME
+  config.vm.boot_timeout     = 600
+
+  config.vm.network "private_network", ip: VM_IP
+
+  # Whole repository available inside the VM at /opsflow (used from Day 2 for builds).
+  config.vm.synced_folder "..", "/opsflow"
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.name   = VM_NAME
+    vb.cpus   = VM_CPUS
+    vb.memory = VM_MEMORY
+  end
+
+  # Vagrant's shell provisioner converts Windows CRLF line endings to LF by default,
+  # so the script also works from a Windows checkout.
+  config.vm.provision "k3s", type: "shell",
+    path: "scripts/provision-k3s.sh",
+    env: { "NODE_IP" => VM_IP, "K3S_VERSION" => K3S_VERSION }
+end
