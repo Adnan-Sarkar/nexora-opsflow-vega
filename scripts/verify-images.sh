@@ -40,7 +40,7 @@ docker run -d --name verify-frontend --network "$NET" -p 18080:8080 "$FE" >/dev/
 sleep 5
 for path in /healthz / /api/version /health/live /health/ready /metrics; do
   code=$(curl -s -o /tmp/verify-body -w '%{http_code}' "http://127.0.0.1:18080${path}")
-  printf "frontend %-14s -> HTTP %s  %s\n" "$path" "$code" "$(head -c 80 /tmp/verify-body | tr '\n' ' ')"
+    printf "frontend %-14s -> HTTP %s  %s\n" "$path" "$code" "$(head -c 80 /tmp/verify-body | tr -d '\r' | tr '\n' ' ')"
 done
 echo "backend logs:";  docker logs verify-backend 2>&1 | head -3
 echo "frontend logs:"; docker logs verify-frontend 2>&1 | grep -v "^/docker-entrypoint" | head -3
