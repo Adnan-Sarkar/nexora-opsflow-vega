@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Installs Java 21, Docker and Jenkins (LTS) on Ubuntu. Safe to run more than once.
+# Jenkins steps follow https://www.jenkins.io/doc/book/installing/linux/
+set -euo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+
+echo "==> Installing Java 21, Docker and git"
+apt-get update -y
+apt-get install -y fontconfig openjdk-21-jre docker.io git wget ca-certificates
+
+echo "==> Adding the Jenkins LTS apt repository"
+mkdir -p /etc/apt/keyrings
+wget -qO /etc/apt/keyrings/jenkins-keyring.asc https://pkg.jenkins.io/debian-stable/jenkins.io-2026.key
+echo "deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" > /etc/apt/sources.list.d/jenkins.list
+
+echo "==> Installing Jenkins"
+apt-get update -y
+apt-get install -y jenkins
+
+echo "==> Letting Jenkins and the vagrant user run Docker"
+usermod -aG docker jenkins
+usermod -aG docker vagrant
+
+echo "==> Starting services"
+systemctl enable --now docker
+systemctl enable jenkins
+systemctl restart jenkins
+
+echo "==> Checks"
+java -version
+docker --version
+systemctl is-active jenkins
