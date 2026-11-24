@@ -12,7 +12,7 @@ Redmine D2-01 · Handbook §3.1, §5.1, Appendix A
 | Port | 8080 | 8080 (unprivileged, no root needed) |
 | Probes | `/health/live`, `/health/ready` | `/healthz` (frontend-only), proxied `/health/*` |
 | Config | env: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` (Secret), `DB_NAME`, `CORS_ORIGINS`, `APP_ENV`, `APP_VERSION` | env: `BACKEND_HOST` (default `opsflow-backend`), `BACKEND_PORT` (default `8080`) |
-| Size (measured) | `<fill from verify-images.sh>` | `<fill>` |
+| Size (measured, tag `3a0bd1e`) | 261.7 MB uncompressed · 62.5 MiB compressed | 90.4 MB uncompressed · 24.5 MiB compressed |
 
 ## Tagging (D2-01.3; formalised in DR-2 on Day 3)
 
