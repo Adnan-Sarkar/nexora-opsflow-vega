@@ -35,4 +35,7 @@ Vagrant.configure("2") do |config|
   config.vm.provision "k3s", type: "shell",
     path: "scripts/provision-k3s.sh",
     env: { "NODE_IP" => VM_IP, "K3S_VERSION" => K3S_VERSION }
+
+  config.vm.provision "mysql", type: "shell",
+    path: "scripts/deploy-mysql.sh"
 end
