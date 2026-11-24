@@ -1,0 +1,14 @@
+# Keep the build context small and secret-free (Handbook 5.1)
+node_modules
+npm-debug.log*
+*.log
+coverage
+.env
+.env.*
+*.env
+Dockerfile
+.dockerignore
+.git
+.gitignore
+.vscode
+.idea
