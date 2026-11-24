@@ -1,0 +1,20 @@
+# Cluster-internal Service for the UI. Browser access from the host (NodePort 30080, matching
+# CORS_ORIGINS in 02-backend-configmap.yaml) is added in D2-02.3. Redmine D2-02.2
+apiVersion: v1
+kind: Service
+metadata:
+  name: opsflow-frontend
+  namespace: opsflow-dev
+  labels:
+    app: opsflow-frontend
+    app.kubernetes.io/part-of: opsflow
+    team: vega
+    env: dev
+spec:
+  type: ClusterIP
+  selector:
+    app: opsflow-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
