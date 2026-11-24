@@ -48,7 +48,9 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
 COPY src ./src
-
+# Files copied from the Windows/VirtualBox shared folder arrive world-writable (777).
+# Remove write access for non-root users so the app user cannot modify its own code.
+RUN chmod -R go-w /app/package.json /app/src
 # Numeric UID/GID of the built-in "node" user so Kubernetes runAsNonRoot can verify it.
 USER 1000:1000
 EXPOSE 8080
