@@ -1,0 +1,105 @@
+# OpsFlow backend (REST API) - DEV. Redmine D2-02.2
+# Image is built in the DEV VM by scripts/build-images.sh and imported into K3s (no registry),
+# so imagePullPolicy is IfNotPresent. The tag is the short Git commit; deploy-app.sh can override it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opsflow-backend
+  namespace: opsflow-dev
+  labels:
+    app: opsflow-backend
+    app.kubernetes.io/part-of: opsflow
+    app.kubernetes.io/component: backend
+    team: vega
+    env: dev
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: opsflow-backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0        # never drop below the desired count during an update
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: opsflow-backend
+        app.kubernetes.io/part-of: opsflow
+        app.kubernetes.io/component: backend
+        team: vega
+        env: dev
+    spec:
+      terminationGracePeriodSeconds: 30   # server.js closes connections on SIGTERM
+      automountServiceAccountToken: false # the API never talks to Kubernetes
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000                   # "node" user baked into the image
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: backend
+          image: opsflow-vega-backend:fbff4bb
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: opsflow-backend-config     # NODE_ENV, PORT, DB_HOST, DB_PORT, DB_NAME, CORS_ORIGINS, APP_*
+          env:
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-credentials
+                  key: DB_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-credentials
+                  key: DB_PASSWORD
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          # Process is up (does not depend on MySQL) - gives the API up to 60 s to start.
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 5
+            failureThreshold: 12
+          # Restart only if the Node process itself stops answering.
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # Receive traffic only while MySQL is reachable (/health/ready returns 503 otherwise).
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

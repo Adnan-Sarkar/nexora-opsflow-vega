@@ -1,0 +1,20 @@
+# Cluster-internal entry point for the API. The name "opsflow-backend" is what the frontend
+# nginx proxies /api and /health to (BACKEND_HOST). Redmine D2-02.2
+apiVersion: v1
+kind: Service
+metadata:
+  name: opsflow-backend
+  namespace: opsflow-dev
+  labels:
+    app: opsflow-backend
+    app.kubernetes.io/part-of: opsflow
+    team: vega
+    env: dev
+spec:
+  type: ClusterIP
+  selector:
+    app: opsflow-backend
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
