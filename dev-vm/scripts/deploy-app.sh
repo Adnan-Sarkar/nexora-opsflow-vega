@@ -28,8 +28,9 @@ kubectl apply -f k8s/dev/05-backend-deployment.yaml \
 if [[ -n "${1:-}" ]]; then
   TAG="$1"
   log "Setting image tag ${TAG}"
+  images="$(sudo k3s ctr -n k8s.io images ls -q)"   # list once; piping into grep -q breaks under pipefail
   for c in backend frontend; do
-    if ! sudo k3s ctr -n k8s.io images ls -q | grep -q "opsflow-vega-${c}:${TAG}$"; then
+    if ! grep -q "opsflow-vega-${c}:${TAG}$" <<< "$images"; then
       echo "ERROR: opsflow-vega-${c}:${TAG} is not in K3s - run scripts/build-images.sh first" >&2; exit 1
     fi
   done
