@@ -18,5 +18,6 @@ k3s_version    = "v1.37.2+k3s1"
 # PUBLIC keys only - one line per engineer.
 ssh_public_keys = [
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILUOVD1ysCT9/nbZs7+CL1IRsj6TOZy8HY2NgRFriAke ramiza@nexora-vega-prod",
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPYXIrXfdE3jAQPD0zqo4M+3+cXrnK47w4bw9eyrlbEd tanvir@nexora-vega-prod",
 ]
 enable_ssh = true

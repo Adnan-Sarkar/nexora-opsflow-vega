@@ -12,6 +12,7 @@ Redmine D3-03 (#657253) and D3-04 (#657257).
 | Security | SG `nexora-vega-prod-sg`: HTTP 80 and SSH 22 from the office /32 only; 6443 and metrics closed until DR-3 / DR-4; no MySQL rule; egress all | `security.tf` | D3-03.3 / D3-04.1 |
 | Identity | Role + instance profile `nexora-vega-ec2` (permissions boundary, `TeamName=vega`): ECR pull on `opsflow-vega-*`, logs to `/nexora/vega/*`, `CWAgent` metrics. No SSM permissions (access is SSH) | `iam.tf` | D3-03.3 |
 | Compute | EC2 `nexora-vega-prod-node` (t3a.medium, standard credits, IMDSv2), 30 GiB gp3 encrypted root (delete on termination), Elastic IP `nexora-vega-prod-eip`, key pair `nexora-vega-prod-key`; K3s v1.37.2+k3s1 installed by user data | `ec2.tf`, `templates/user-data.sh.tftpl` | D3-04.1 |
+| Registry | Private ECR repositories `opsflow-vega-backend` and `opsflow-vega-frontend` (`MUTABLE`, scan-on-push, keep last 10 images lifecycle policy) | `ecr.tf` | D3-05.1 |
 
 Tags on everything (provider `default_tags`): `Team=t06-vega`, `Project=nexora-opsflow`, `Environment=prod`,
 `Owner`, `ManagedBy=terraform`; IAM also `TeamName=vega`.
@@ -51,6 +52,18 @@ terraform output
 ```
 Paste the plan summary line (`Plan: X to add, Y to change, Z to destroy`) into the Redmine ticket.
 After an apply, `terraform plan` must report **No changes**.
+
+## Container Registry & Keyless ECR Pull (D3-05 / #657262)
+
+Private container images are stored in Amazon ECR (`072262450408.dkr.ecr.us-east-2.amazonaws.com/opsflow-vega-backend`
+and `opsflow-vega-frontend`). K3s pulls images without `imagePullSecrets` using the `nexora-vega-ec2` IAM instance profile
+and the kubelet `ecr-credential-provider` plugin configured on `nexora-vega-prod-node`:
+
+- Binary: `/var/lib/rancher/credentialprovider/bin/ecr-credential-provider` (built from `k8s.io/cloud-provider-aws` `v1.31.1`)
+- Provider config: `/var/lib/rancher/credentialprovider/config.yaml` (`*.dkr.ecr.*.amazonaws.com`, `defaultCacheDuration: 12h`)
+- K3s kubelet flags in `/etc/rancher/k3s/config.yaml`:
+  - `image-credential-provider-config=/var/lib/rancher/credentialprovider/config.yaml`
+  - `image-credential-provider-bin-dir=/var/lib/rancher/credentialprovider/bin`
 
 ## Access to the node: SSH (instructor decision, ASM-14)
 
