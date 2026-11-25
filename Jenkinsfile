@@ -42,5 +42,47 @@ pipeline {
         sh 'NO_IMPORT=1 bash scripts/build-images.sh'
       }
     }
+
+    stage('4. Trivy Security Scan') {
+      steps {
+        echo '=================================================='
+        echo 'STEP 4: Scanning both images (gate: HIGH,CRITICAL)'
+        echo '=================================================='
+        sh '''
+          mkdir -p reports
+          GIT_SHA=$(git rev-parse --short=7 HEAD)
+
+          for img in "opsflow-vega-backend:${GIT_SHA}" "opsflow-vega-frontend:${GIT_SHA}"; do
+            name=$(echo "$img" | cut -d: -f1)
+            echo "--- Scanning ${img} ---"
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v /var/lib/jenkins/trivy-cache:/root/.cache/ \
+              aquasec/trivy:latest image \
+              --no-progress \
+              --severity HIGH,CRITICAL \
+              -o "/dev/stdout" "$img" | tee "reports/${name}-trivy.txt"
+          done
+
+          echo "--- Enforcing severity gate (HIGH,CRITICAL) ---"
+          for img in "opsflow-vega-backend:${GIT_SHA}" "opsflow-vega-frontend:${GIT_SHA}"; do
+            docker run --rm \
+              -v /var/run/docker.sock:/var/run/docker.sock \
+              -v /var/lib/jenkins/trivy-cache:/root/.cache/ \
+              aquasec/trivy:latest image \
+              --no-progress \
+              --severity HIGH,CRITICAL \
+              --exit-code 1 \
+              "$img"
+          done
+        '''
+      }
+    }
+  }
+
+  post {
+    always {
+      archiveArtifacts artifacts: 'reports/*.txt', allowEmptyArchive: true
+    }
   }
 }
