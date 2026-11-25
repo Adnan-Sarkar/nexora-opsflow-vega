@@ -4,7 +4,7 @@
 # nginx that also reverse-proxies /api and /health to the backend Service (ASM-07).
 # Build (from repo root):  docker build -t opsflow-vega-frontend:<git-sha> frontend
 ARG NODE_IMAGE=node:24-alpine
-ARG NGINX_IMAGE=nginxinc/nginx-unprivileged:stable-alpine
+ARG NGINX_IMAGE=nginxinc/nginx-unprivileged:alpine
 
 # ---- build: compile static assets (node and node_modules never reach the runtime image)
 FROM ${NODE_IMAGE} AS build
