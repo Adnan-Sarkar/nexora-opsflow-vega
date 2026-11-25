@@ -12,7 +12,7 @@ data "aws_iam_policy_document" "ec2_assume" {
 
 resource "aws_iam_role" "ec2" {
   name                 = "${local.iam_prefix}-ec2"
-  description          = "PROD node: pull own ECR images, write own logs/metrics, SSM agent"
+  description          = "PROD node: pull own ECR images, write own logs/metrics"
   assume_role_policy   = data.aws_iam_policy_document.ec2_assume.json
   permissions_boundary = local.boundary
   tags                 = { TeamName = local.team }
@@ -67,11 +67,6 @@ resource "aws_iam_role_policy" "ec2_least_privilege" {
   policy = data.aws_iam_policy_document.ec2_least_privilege.json
 }
 
-# Session Manager agent (shell access without an open SSH port - DR-3 / Guidelines 2.4).
-resource "aws_iam_role_policy_attachment" "ssm_core" {
-  role       = aws_iam_role.ec2.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
-}
 
 resource "aws_iam_instance_profile" "ec2" {
   name = "${local.iam_prefix}-ec2"
