@@ -20,15 +20,17 @@ RUN npm run build
 
 # ---- runtime: nginx running as non-root (uid 101), listening on 8080
 FROM ${NGINX_IMAGE} AS runtime
+USER 0
+RUN apk update && apk upgrade --no-cache
 ARG APP_VERSION=1.0.0
 ARG GIT_SHA=unknown
 ARG BUILD_DATE=unknown
 LABEL org.opencontainers.image.title="opsflow-frontend" \
-      org.opencontainers.image.description="Nexora OpsFlow web UI (static) + /api reverse proxy" \
-      org.opencontainers.image.vendor="BJIT Academy - Team T06 Vega" \
-      org.opencontainers.image.version="${APP_VERSION}" \
-      org.opencontainers.image.revision="${GIT_SHA}" \
-      org.opencontainers.image.created="${BUILD_DATE}"
+    org.opencontainers.image.description="Nexora OpsFlow web UI (static) + /api reverse proxy" \
+    org.opencontainers.image.vendor="BJIT Academy - Team T06 Vega" \
+    org.opencontainers.image.version="${APP_VERSION}" \
+    org.opencontainers.image.revision="${GIT_SHA}" \
+    org.opencontainers.image.created="${BUILD_DATE}"
 
 # Where nginx forwards /api and /health. Overridden per environment by the Kubernetes
 # manifest (ConfigMap/env); the default is the backend Service name.
