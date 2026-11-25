@@ -13,3 +13,10 @@ approved_source_cidrs = ["119.148.18.62/32"] # office IP measured 25 Nov 2026
 instance_type  = "t3a.medium"
 root_volume_gb = 30
 k3s_version    = "v1.37.2+k3s1"
+
+# PROD access: SSH with keys, port 22 from approved_source_cidrs only (instructor decision 25 Nov, ASM-14).
+# PUBLIC keys only - one line per engineer.
+ssh_public_keys = [
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILUOVD1ysCT9/nbZs7+CL1IRsj6TOZy8HY2NgRFriAke ramiza@nexora-vega-prod",
+]
+enable_ssh = true

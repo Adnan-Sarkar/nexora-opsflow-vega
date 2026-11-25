@@ -103,3 +103,18 @@ variable "k3s_version" {
   type        = string
   default     = "v1.37.2+k3s1"
 }
+
+variable "ssh_public_keys" {
+  description = "PUBLIC SSH keys allowed to log in as 'ubuntu' (first one becomes the EC2 key pair). Never private keys."
+  type        = list(string)
+  validation {
+    condition     = length(var.ssh_public_keys) > 0 && alltrue([for k in var.ssh_public_keys : can(regex("^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256) [A-Za-z0-9+/=]+( .*)?$", k))])
+    error_message = "Provide at least one OpenSSH PUBLIC key (ssh-ed25519 AAAA... comment)."
+  }
+}
+
+variable "enable_ssh" {
+  description = "Open TCP 22 to the approved sources (office /32) - PROD access method chosen by the instructor"
+  type        = bool
+  default     = true
+}

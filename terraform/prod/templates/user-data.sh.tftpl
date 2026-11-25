@@ -1,0 +1,43 @@
+#!/bin/bash
+# First-boot bootstrap for the PROD node (rendered by Terraform). Redmine D3-04.1
+# Installs the pinned K3s release as a systemd service, so the cluster also starts by itself after a reboot.
+set -euo pipefail
+exec > >(tee -a /var/log/nexora-bootstrap.log) 2>&1
+echo "== nexora bootstrap start $(date -Is)"
+
+# Team SSH PUBLIC keys for the 'ubuntu' user (the EC2 key pair adds the first one too).
+install -d -m 700 -o ubuntu -g ubuntu /home/ubuntu/.ssh
+cat >> /home/ubuntu/.ssh/authorized_keys <<'KEYS'
+${ssh_keys}
+KEYS
+sort -u -o /home/ubuntu/.ssh/authorized_keys /home/ubuntu/.ssh/authorized_keys
+chown ubuntu:ubuntu /home/ubuntu/.ssh/authorized_keys && chmod 600 /home/ubuntu/.ssh/authorized_keys
+
+# SSH hardening: keys only, no root login.
+cat > /etc/ssh/sshd_config.d/60-nexora.conf <<'SSHD'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+SSHD
+systemctl reload ssh || systemctl reload sshd || true
+
+# The Elastic IP is attached a few seconds after launch: wait until the internet is reachable.
+for i in $(seq 1 60); do
+  if curl -sfI --max-time 5 https://get.k3s.io >/dev/null; then break; fi
+  echo "waiting for outbound connectivity ($i)"; sleep 10
+done
+
+if ! command -v k3s >/dev/null 2>&1; then
+  curl -sfL https://get.k3s.io | \
+    INSTALL_K3S_VERSION="${k3s_version}" \
+    INSTALL_K3S_EXEC="server --node-name ${node_name} --tls-san ${public_ip} --write-kubeconfig-mode 0600 --secrets-encryption" \
+    sh -
+fi
+
+for i in $(seq 1 60); do
+  if k3s kubectl get nodes --no-headers 2>/dev/null | awk '{print $2}' | grep -qx Ready; then break; fi
+  sleep 5
+done
+k3s kubectl get nodes -o wide
+systemctl is-enabled k3s
+echo "== nexora bootstrap done $(date -Is)"
