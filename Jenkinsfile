@@ -121,6 +121,44 @@ pipeline {
         '''
       }
     }
+
+    stage('7. Push to Amazon ECR') {
+      environment {
+        AWS_REGION            = 'us-east-2'
+        AWS_ACCESS_KEY_ID     = credentials('aws-ecr-access-key-id')
+        AWS_SECRET_ACCESS_KEY = credentials('aws-ecr-secret-access-key')
+      }
+      steps {
+        echo '=================================================='
+        echo 'STEP 7: Publishing verified images to Amazon ECR'
+        echo '=================================================='
+        sh '''
+          GIT_SHA=$(git rev-parse --short=7 HEAD)
+
+          ACCOUNT_ID=$(docker run --rm \
+            -e AWS_ACCESS_KEY_ID \
+            -e AWS_SECRET_ACCESS_KEY \
+            -e AWS_DEFAULT_REGION="${AWS_REGION}" \
+            amazon/aws-cli sts get-caller-identity --query Account --output text | tr -d '\r')
+
+          ECR_REGISTRY="${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+
+          docker run --rm \
+            -e AWS_ACCESS_KEY_ID \
+            -e AWS_SECRET_ACCESS_KEY \
+            -e AWS_DEFAULT_REGION="${AWS_REGION}" \
+            amazon/aws-cli ecr get-login-password --region "${AWS_REGION}" | \
+            docker login --username AWS --password-stdin "${ECR_REGISTRY}"
+
+          for component in backend frontend; do
+            local_img="opsflow-vega-${component}:${GIT_SHA}"
+            remote_img="${ECR_REGISTRY}/opsflow-vega-${component}:${GIT_SHA}"
+            docker tag "${local_img}" "${remote_img}"
+            docker push "${remote_img}"
+          done
+        '''
+      }
+    }
   }
 
   post {
