@@ -24,17 +24,19 @@ log "Building tag ${TAG}  (commit ${GIT_SHA}, app version ${APP_VERSION})"
 
 for component in backend frontend; do
   image="opsflow-${TEAM}-${component}:${TAG}"
-  log "docker build ${image}"
+  version_image="opsflow-${TEAM}-${component}:${APP_VERSION}-${GIT_SHA}"
+  log "docker build ${image} (also tagged ${version_image})"
   docker build --pull \
     --build-arg APP_VERSION="$APP_VERSION" \
     --build-arg GIT_SHA="$GIT_SHA" \
     --build-arg BUILD_DATE="$BUILD_DATE" \
     -t "$image" \
+    -t "$version_image" \
     "$REPO_ROOT/$component"
 
   if [[ "${NO_IMPORT:-0}" != "1" ]]; then
-    log "Importing ${image} into K3s containerd (namespace k8s.io)"
-    docker save "$image" | sudo k3s ctr -n k8s.io images import -
+    log "Importing ${image} and ${version_image} into K3s containerd (namespace k8s.io)"
+    docker save "$image" "$version_image" | sudo k3s ctr -n k8s.io images import -
   fi
 done
 
