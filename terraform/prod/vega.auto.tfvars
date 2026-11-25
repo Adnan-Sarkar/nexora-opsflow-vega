@@ -1,0 +1,15 @@
+# Team T06 Vega - PROD values (no secrets; credentials come from your local AWS profile).
+owner = "Ramiza Rahman Parsha"
+
+# Team VPC CIDR as issued by the instructor with the AWS access (assumptions log ASM-12).
+# Public subnet = 10.16.1.0/24 (cidrsubnet in network.tf).
+vpc_cidr = "10.16.0.0/16"
+
+availability_zone = "us-east-2a"
+
+# Office public IP from an office machine:  curl -s https://checkip.amazonaws.com   (add /32)
+approved_source_cidrs = ["119.148.18.62/32"] # office IP measured 25 Nov 2026
+
+instance_type  = "t3a.medium"
+root_volume_gb = 30
+k3s_version    = "v1.37.2+k3s1"

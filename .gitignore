@@ -38,3 +38,8 @@ terraform.rc
 
 # Vagrant local state
 .vagrant/
+
+# Terraform: team values are not secret and must be committed; plan files stay local
+!terraform/prod/vega.auto.tfvars
+tfplan
+*.tfplan
