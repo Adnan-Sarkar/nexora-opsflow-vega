@@ -22,6 +22,10 @@ echo "==> Letting Jenkins and the vagrant user run Docker"
 usermod -aG docker jenkins
 usermod -aG docker vagrant
 
+echo "==> Granting Jenkins least-privilege access to k3s (DEV deploy)"
+echo 'jenkins ALL=(ALL) NOPASSWD: /usr/local/bin/k3s' > /etc/sudoers.d/jenkins-k3s
+chmod 440 /etc/sudoers.d/jenkins-k3s
+
 echo "==> Starting services"
 systemctl enable --now docker
 systemctl enable jenkins
