@@ -1,0 +1,26 @@
+# Prometheus may only discover pods (read-only) to find the OpsFlow backend replicas. Redmine D4-04.1
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus
+  namespace: monitoring
+  labels: { app: prometheus, team: vega, env: dev }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: vega-prometheus
+  labels: { app: prometheus, team: vega }
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vega-prometheus
+  labels: { app: prometheus, team: vega }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: vega-prometheus }
+subjects:
+  - { kind: ServiceAccount, name: prometheus, namespace: monitoring }

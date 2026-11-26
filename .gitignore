@@ -43,3 +43,6 @@ terraform.rc
 !terraform/prod/vega.auto.tfvars
 tfplan
 *.tfplan
+
+# D4-04 monitoring secrets (never commit)
+monitoring/.secrets/

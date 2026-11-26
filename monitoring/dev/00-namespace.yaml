@@ -1,0 +1,9 @@
+# Team monitoring platform - runs in the DEV VM (outside PROD), Handbook 3.5 / DR-4. Redmine D4-04.1
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    team: vega
+    env: dev
+    app.kubernetes.io/part-of: vega-monitoring
