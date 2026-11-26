@@ -64,8 +64,7 @@ resource "aws_instance" "prod" {
   tags = { Name = "${local.name_prefix}-node" }
 
   lifecycle {
-    # A newer Ubuntu AMI must not silently replace the running node; rebuilds pick it up deliberately.
-    ignore_changes = [ami]
+    ignore_changes = [ami, user_data]   # keys added after launch go in via SSH; a rebuild uses the current list
   }
 
   depends_on = [aws_route_table_association.public]
