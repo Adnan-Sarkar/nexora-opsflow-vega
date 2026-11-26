@@ -21,3 +21,6 @@ ssh_public_keys = [
   "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPYXIrXfdE3jAQPD0zqo4M+3+cXrnK47w4bw9eyrlbEd tanvir@nexora-vega-prod",
 ]
 enable_ssh = true
+
+# DR-3: Restrict Kubernetes API (6443) to approved office /32 IP only (never 0.0.0.0/0).
+kube_api_source_cidrs = ["119.148.18.62/32"]
