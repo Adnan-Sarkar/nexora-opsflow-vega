@@ -11,7 +11,7 @@ resource "aws_cloudwatch_log_group" "backend" {
 
 # Mandatory automatic EC2 recovery alarm on system status check failure (D4-03.2).
 resource "aws_cloudwatch_metric_alarm" "ec2_auto_recovery" {
-  alarm_name          = "${local.name_prefix}-status-check-recovery"
+  alarm_name          = "${local.iam_prefix}-ec2-recover"
   alarm_description   = "Triggers automatic EC2 recovery if StatusCheckFailed_System >= 1 for 2 consecutive minutes."
   namespace           = "AWS/EC2"
   metric_name         = "StatusCheckFailed_System"
