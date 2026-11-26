@@ -2,7 +2,7 @@
 
 resource "aws_cloudwatch_log_group" "backend" {
   name              = "/nexora/${local.team}/opsflow-prod-backend"
-  retention_in_days = 7
+  retention_in_days = 3
 
   tags = {
     Name = "${local.name_prefix}-backend-logs"
