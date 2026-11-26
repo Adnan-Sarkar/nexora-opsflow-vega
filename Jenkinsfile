@@ -159,18 +159,16 @@ pipeline {
           for component in backend frontend; do
             local_img="opsflow-vega-${component}:${GIT_SHA}"
             remote_img="${ECR_REGISTRY}/opsflow-vega-${component}:${GIT_SHA}"
-            if docker run --rm \
-              -e AWS_ACCESS_KEY_ID \
-              -e AWS_SECRET_ACCESS_KEY \
-              -e AWS_DEFAULT_REGION="${AWS_REGION}" \
-              amazon/aws-cli ecr describe-images \
-                --repository-name "opsflow-vega-${component}" \
-                --image-ids "imageTag=${GIT_SHA}" >/dev/null 2>&1; then
-              echo "${remote_img} already exists in ECR (immutable) — reusing verified image."
-            else
-              docker tag "${local_img}" "${remote_img}"
-              docker push "${remote_img}"
-            fi
+            docker tag "${local_img}" "${remote_img}"
+            PUSH_OUT=$(docker push "${remote_img}" 2>&1) && echo "$PUSH_OUT" || {
+              if echo "$PUSH_OUT" | grep -q "cannot be overwritten because the tag is immutable"; then
+                echo "$PUSH_OUT"
+                echo "${remote_img} already exists in ECR (immutable) — reusing verified image."
+              else
+                echo "$PUSH_OUT"
+                exit 1
+              fi
+            }
           done
         '''
       }
