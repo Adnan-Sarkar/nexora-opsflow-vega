@@ -1,0 +1,148 @@
+# PROD metrics collector (Prometheus, 6 h retention, no Grafana, no alerting) - DR-4. Redmine D4-04.2
+#  - discovers the OpsFlow backend replicas in opsflow-prod and scrapes kube-state-metrics
+#  - serves /federate on NodePort 30909 = Terraform metrics_port; the security group allows
+#    only the office /32 (approved source), and the endpoint needs TLS + basic auth
+#  - TLS key/cert and the bcrypt password hash come from Secret prometheus-collector-web,
+#    created by apply-prod.sh from monitoring/.secrets (never in Git)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: prometheus-collector
+  namespace: monitoring
+  labels: { app: prometheus-collector, team: vega, env: prod }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: vega-prometheus-collector
+  labels: { app: prometheus-collector, team: vega }
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: vega-prometheus-collector
+  labels: { app: prometheus-collector, team: vega }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: vega-prometheus-collector }
+subjects:
+  - { kind: ServiceAccount, name: prometheus-collector, namespace: monitoring }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-collector-config
+  namespace: monitoring
+  labels: { app: prometheus-collector, team: vega, env: prod }
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 30s
+      scrape_timeout: 15s
+      external_labels:
+        team: vega
+        env: prod
+
+    scrape_configs:
+      - job_name: opsflow-backend
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces: { names: [opsflow-prod] }
+        metrics_path: /metrics
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            regex: opsflow-backend
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_container_port_number]
+            regex: "8080"
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_phase]
+            regex: Running
+            action: keep
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod
+          - { target_label: team, replacement: vega }
+          - { target_label: env, replacement: prod }
+
+      - job_name: kube-state-metrics
+        honor_labels: true
+        static_configs:
+          - targets: [kube-state-metrics.monitoring.svc:8080]
+            labels: { team: vega, env: prod }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus-collector
+  namespace: monitoring
+  labels: { app: prometheus-collector, team: vega, env: prod }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: prometheus-collector }
+  template:
+    metadata:
+      labels: { app: prometheus-collector, team: vega, env: prod }
+    spec:
+      serviceAccountName: prometheus-collector
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.5.0
+          args:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --web.config.file=/etc/prometheus/web/web-config.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=6h
+          ports:
+            - { name: https, containerPort: 9090 }
+          # Every HTTP path needs TLS + basic auth, so the probes only check the port.
+          readinessProbe:
+            tcpSocket: { port: https }
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: { port: https }
+            periodSeconds: 20
+            failureThreshold: 6
+          resources:
+            requests: { cpu: 20m, memory: 96Mi }
+            limits: { cpu: 300m, memory: 320Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: config, mountPath: /etc/prometheus/prometheus.yml, subPath: prometheus.yml }
+            - { name: web, mountPath: /etc/prometheus/web, readOnly: true }
+            - { name: data, mountPath: /prometheus }
+      volumes:
+        - name: config
+          configMap: { name: prometheus-collector-config }
+        - name: web
+          secret:
+            secretName: prometheus-collector-web
+            defaultMode: 0440
+        - name: data
+          emptyDir: { sizeLimit: 1Gi }   # 6 h of data; the team Prometheus keeps the history
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus-collector
+  namespace: monitoring
+  labels: { app: prometheus-collector, team: vega, env: prod }
+spec:
+  type: NodePort
+  selector: { app: prometheus-collector }
+  ports:
+    - { name: https, port: 9090, targetPort: https, nodePort: 30909 }   # = Terraform metrics_port

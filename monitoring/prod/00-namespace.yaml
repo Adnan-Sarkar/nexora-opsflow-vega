@@ -1,0 +1,11 @@
+# PROD metrics collector - a small, short-retention Prometheus on the PROD node that the team
+# platform in the DEV VM federates from (DR-4). Storage, Grafana and alerting stay OUTSIDE PROD.
+# Redmine D4-04.2
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    team: vega
+    env: prod
+    app.kubernetes.io/part-of: vega-monitoring

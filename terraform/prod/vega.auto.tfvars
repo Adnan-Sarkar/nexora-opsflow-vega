@@ -24,3 +24,7 @@ enable_ssh = true
 
 # DR-3: Restrict Kubernetes API (6443) to approved office /32 IP only (never 0.0.0.0/0).
 kube_api_source_cidrs = ["119.148.18.62/32"]
+
+# DR-4: Metrics port for the team monitoring platform (DEV VM Prometheus pulls from the office /32 only).
+metrics_port            = 30909
+monitoring_source_cidrs = ["119.148.18.62/32"]
