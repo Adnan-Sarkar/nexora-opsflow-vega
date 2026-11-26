@@ -21,7 +21,7 @@ Prices: on-demand Linux, us-east-2, from the AWS Usage Guidelines 7.2 (check the
 | Date | Spend to date | Forecast to 1 Dec | Changes and actions | By |
 |---|---|---|---|---|
 | Wed 25 Nov | ≈ $0.10 at 12:30 (estimate: running hours × price; billing data lags up to 24 h). ≈ $0.65 projected by 24:00 | ≈ $6.6 non-stop / ≈ $4.3 if stopped Fri 17:30 → Mon 07:30 | Created via Terraform: state bucket, VPC/subnet/IGW/route table, SG (HTTP + SSH from office /32), IAM role/profile, EC2 t3a.medium + 30 GiB gp3 + EIP. Instance replaced once (SSH key pair). Reboot test passed | Ramiza |
-| Thu 26 Nov | | | | |
+| Thu 26 Nov | ≈ $0.55 at 09:30 (estimate: running hours × price; billing data lags up to 24 h) | ≈ $4.10 (with overnight & weekend stops) / ≈ $6.30 (non-stop) | Started `nexora-vega-prod-node` (`i-0832faf1bebf1a3f9`) at 08:35; deployed `opsflow-prod` (`D4-01`: MySQL EBS PVC + 2-replica frontend/backend, PR #25) | Tanvir Hasanat |
 | Fri 27 Nov | | | | |
 | Mon 30 Nov | | | | |
 | Tue 1 Dec (final) | | | | |
