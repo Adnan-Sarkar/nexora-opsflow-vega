@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: opsflow-prod
+  labels:
+    app.kubernetes.io/part-of: opsflow
+    team: vega
+    environment: prod

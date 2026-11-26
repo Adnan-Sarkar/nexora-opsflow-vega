@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: opsflow-frontend
+  namespace: opsflow-prod
+  labels:
+    app: opsflow-frontend
+    app.kubernetes.io/part-of: opsflow
+    team: vega
+    env: prod
+spec:
+  ingressClassName: traefik
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: opsflow-frontend
+                port:
+                  number: 80
