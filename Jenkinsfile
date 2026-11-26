@@ -258,14 +258,10 @@ pipeline {
             echo "PROD smoke test passed: http://3.19.44.99 verified."
 
             echo "--- DEV vs PROD Image Digests ---"
-            echo "DEV Backend:"
-            sudo /usr/local/bin/k3s kubectl -n opsflow-dev get pod -l app=opsflow-backend -o jsonpath='{range .items[*]}{.metadata.name}: {.status.containerStatuses[0].imageID}{"\n"}{end}'
-            echo "PROD Backend:"
-            sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod get pod -l app=opsflow-backend -o jsonpath='{range .items[*]}{.metadata.name}: {.status.containerStatuses[0].imageID}{"\n"}{end}'
-            echo "DEV Frontend:"
-            sudo /usr/local/bin/k3s kubectl -n opsflow-dev get pod -l app=opsflow-frontend -o jsonpath='{range .items[*]}{.metadata.name}: {.status.containerStatuses[0].imageID}{"\n"}{end}'
-            echo "PROD Frontend:"
-            sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod get pod -l app=opsflow-frontend -o jsonpath='{range .items[*]}{.metadata.name}: {.status.containerStatuses[0].imageID}{"\n"}{end}'
+            echo "DEV:"
+            sudo /usr/local/bin/k3s kubectl -n opsflow-dev get pod -l 'app in (opsflow-backend,opsflow-frontend)' -o custom-columns='POD:.metadata.name,IMAGE:.status.containerStatuses[0].image,IMAGE_ID:.status.containerStatuses[0].imageID'
+            echo "PROD:"
+            sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod get pod -l 'app in (opsflow-backend,opsflow-frontend)' -o custom-columns='POD:.metadata.name,IMAGE:.status.containerStatuses[0].image,IMAGE_ID:.status.containerStatuses[0].imageID'
           '''
         }
       }
