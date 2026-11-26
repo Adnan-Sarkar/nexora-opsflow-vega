@@ -1,4 +1,4 @@
-# CloudWatch Log Group (short 7-day retention) and EC2 Alarms. Redmine D4-03.1, D4-03.2
+# CloudWatch Log Group (short 3-day retention) and EC2 Alarms. Redmine D4-03.1, D4-03.2
 
 resource "aws_cloudwatch_log_group" "backend" {
   name              = "/nexora/${local.team}/opsflow-prod-backend"
