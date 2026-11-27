@@ -46,3 +46,6 @@ tfplan
 
 # D4-04 monitoring secrets (never commit)
 monitoring/.secrets/
+
+# D5-02 probe raw data (attach to Redmine, never commit)
+d5-*-probe-*.csv

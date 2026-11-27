@@ -48,6 +48,11 @@ spec:
               value: opsflow-backend
             - name: BACKEND_PORT
               value: "8080"
+          # Keep serving for 5 s after removal from the Service, so a stopping pod never answers 502 (D5-02, rollback-record.md)
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
           resources:
             requests:
               cpu: "50m"
