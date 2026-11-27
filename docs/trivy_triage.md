@@ -1,6 +1,6 @@
 # Trivy Triage Table (v1) — Team Vega
 
-**Last updated:** 25 Nov 2026 (Day 3)
+**Last updated:** 27 Nov 2026 (Day 5 release freeze)
 **Pipeline gate:** `--severity HIGH,CRITICAL --exit-code 1`
 **Current status:** **0 `HIGH` / `CRITICAL` vulnerabilities** in both images as of Jenkins Build `#9` (`ce49aa7`).
 
