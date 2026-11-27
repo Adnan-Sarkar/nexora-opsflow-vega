@@ -59,6 +59,19 @@ data "aws_iam_policy_document" "ec2_least_privilege" {
       values   = ["CWAgent"]
     }
   }
+  # Off-instance MySQL backup & restore to team S3 bucket (D5-03).
+  statement {
+    sid = "S3TeamBackups"
+    actions = [
+      "s3:PutObject",
+      "s3:GetObject",
+      "s3:ListBucket",
+    ]
+    resources = [
+      aws_s3_bucket.backups.arn,
+      "${aws_s3_bucket.backups.arn}/*",
+    ]
+  }
 }
 
 resource "aws_iam_role_policy" "ec2_least_privilege" {

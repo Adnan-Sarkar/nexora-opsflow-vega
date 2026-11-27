@@ -7,3 +7,5 @@ output "availability_zone" { value = aws_subnet.public.availability_zone }
 output "security_group_id" { value = aws_security_group.prod.id }
 output "ec2_role_arn" { value = aws_iam_role.ec2.arn }
 output "ec2_instance_profile" { value = aws_iam_instance_profile.ec2.name }
+
+output "backup_bucket" { value = aws_s3_bucket.backups.bucket }
