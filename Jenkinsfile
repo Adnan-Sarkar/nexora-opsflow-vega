@@ -12,6 +12,11 @@ pipeline {
       defaultValue: '',
       description: 'Optional release tag (e.g. v1.0.0) to trigger PROD promotion manually'
     )
+    booleanParam(
+      name: 'ROLLBACK_PROD',
+      defaultValue: false,
+      description: 'Check to roll back PROD (opsflow-prod) to the previous Kubernetes revision'
+    )
   }
 
   triggers {
@@ -29,6 +34,9 @@ pipeline {
     }
 
     stage('2. Backend Tests') {
+      when {
+        expression { return !params.ROLLBACK_PROD }
+      }
       steps {
         echo '=================================================='
         echo 'STEP 2: Running backend automated tests'
@@ -41,6 +49,9 @@ pipeline {
     }
 
     stage('3. Build Both Images') {
+      when {
+        expression { return !params.ROLLBACK_PROD }
+      }
       steps {
         echo '=================================================='
         echo 'STEP 3: Building backend and frontend Docker images'
@@ -50,6 +61,9 @@ pipeline {
     }
 
     stage('4. Trivy Security Scan') {
+      when {
+        expression { return !params.ROLLBACK_PROD }
+      }
       steps {
         echo '=================================================='
         echo 'STEP 4: Scanning both images (gate: HIGH,CRITICAL)'
@@ -86,6 +100,9 @@ pipeline {
     }
 
     stage('5. Deploy to DEV') {
+      when {
+        expression { return !params.ROLLBACK_PROD }
+      }
       steps {
         echo '=================================================='
         echo 'STEP 5: Importing exact built images & deploying to DEV'
@@ -107,6 +124,9 @@ pipeline {
     }
 
     stage('6. Verify DEV') {
+      when {
+        expression { return !params.ROLLBACK_PROD }
+      }
       steps {
         echo '=================================================='
         echo 'STEP 6: Verifying readiness, health, and smoke test'
@@ -129,6 +149,9 @@ pipeline {
     }
 
     stage('7. Push to Amazon ECR') {
+      when {
+        expression { return !params.ROLLBACK_PROD }
+      }
       environment {
         AWS_REGION            = 'us-east-2'
         AWS_ACCESS_KEY_ID     = credentials('aws-ecr-access-key-id')
@@ -176,9 +199,12 @@ pipeline {
 
     stage('8. Approve PROD Release') {
       when {
-        anyOf {
-          expression { return params.RELEASE_TAG ==~ /v1\.0\..*/ }
-          expression { return sh(script: "git tag --points-at HEAD | grep -qE '^v1\\.0\\.'", returnStatus: true) == 0 }
+        allOf {
+          expression { return !params.ROLLBACK_PROD }
+          anyOf {
+            expression { return params.RELEASE_TAG ==~ /v1\.0\..*/ }
+            expression { return sh(script: "git tag --points-at HEAD | grep -qE '^v1\\.0\\.'", returnStatus: true) == 0 }
+          }
         }
       }
       steps {
@@ -198,9 +224,12 @@ pipeline {
 
     stage('9. Promote to PROD') {
       when {
-        anyOf {
-          expression { return params.RELEASE_TAG ==~ /v1\.0\..*/ }
-          expression { return sh(script: "git tag --points-at HEAD | grep -qE '^v1\\.0\\.'", returnStatus: true) == 0 }
+        allOf {
+          expression { return !params.ROLLBACK_PROD }
+          anyOf {
+            expression { return params.RELEASE_TAG ==~ /v1\.0\..*/ }
+            expression { return sh(script: "git tag --points-at HEAD | grep -qE '^v1\\.0\\.'", returnStatus: true) == 0 }
+          }
         }
       }
       environment {
@@ -213,34 +242,50 @@ pipeline {
         echo 'STEP 9: Promoting same verified image digest to PROD'
         echo '=================================================='
         withCredentials([file(credentialsId: 'k3s-prod-kubeconfig', variable: 'PROD_KUBECONFIG')]) {
-          sh '''
-            GIT_SHA=$(git rev-parse --short=7 HEAD)
+          script {
+            try {
+              sh '''
+                GIT_SHA=$(git rev-parse --short=7 HEAD)
 
-            ACCOUNT_ID=$(docker run --rm \
-              -e AWS_ACCESS_KEY_ID \
-              -e AWS_SECRET_ACCESS_KEY \
-              -e AWS_DEFAULT_REGION="${AWS_REGION}" \
-              amazon/aws-cli sts get-caller-identity --query Account --output text | tr -d '\r')
+                ACCOUNT_ID=$(docker run --rm \
+                  -e AWS_ACCESS_KEY_ID \
+                  -e AWS_SECRET_ACCESS_KEY \
+                  -e AWS_DEFAULT_REGION="${AWS_REGION}" \
+                  amazon/aws-cli sts get-caller-identity --query Account --output text | tr -d '\r')
 
-            ECR_REGISTRY="${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
-            BACKEND_ECR="${ECR_REGISTRY}/opsflow-vega-backend:${GIT_SHA}"
-            FRONTEND_ECR="${ECR_REGISTRY}/opsflow-vega-frontend:${GIT_SHA}"
+                ECR_REGISTRY="${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+                BACKEND_ECR="${ECR_REGISTRY}/opsflow-vega-backend:${GIT_SHA}"
+                FRONTEND_ECR="${ECR_REGISTRY}/opsflow-vega-frontend:${GIT_SHA}"
 
-            sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod set image deployment/opsflow-backend backend="${BACKEND_ECR}"
-            sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod set image deployment/opsflow-frontend frontend="${FRONTEND_ECR}"
+                sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod set image deployment/opsflow-backend backend="${BACKEND_ECR}"
+                sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod set image deployment/opsflow-frontend frontend="${FRONTEND_ECR}"
 
-            sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout status deployment/opsflow-backend --timeout=180s
-            sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout status deployment/opsflow-frontend --timeout=180s
-          '''
+                sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout status deployment/opsflow-backend --timeout=180s
+                sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout status deployment/opsflow-frontend --timeout=180s
+              '''
+            } catch (err) {
+              echo 'PROD rollout failed! Triggering automatic kubectl rollout undo...'
+              sh '''
+                sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout undo deployment/opsflow-backend || true
+                sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout undo deployment/opsflow-frontend || true
+                sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout status deployment/opsflow-backend --timeout=120s || true
+                sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout status deployment/opsflow-frontend --timeout=120s || true
+              '''
+              throw err
+            }
+          }
         }
       }
     }
 
     stage('10. Verify PROD & Compare Digests') {
       when {
-        anyOf {
-          expression { return params.RELEASE_TAG ==~ /v1\.0\..*/ }
-          expression { return sh(script: "git tag --points-at HEAD | grep -qE '^v1\\.0\\.'", returnStatus: true) == 0 }
+        allOf {
+          expression { return !params.ROLLBACK_PROD }
+          anyOf {
+            expression { return params.RELEASE_TAG ==~ /v1\.0\..*/ }
+            expression { return sh(script: "git tag --points-at HEAD | grep -qE '^v1\\.0\\.'", returnStatus: true) == 0 }
+          }
         }
       }
       steps {
@@ -248,20 +293,67 @@ pipeline {
         echo 'STEP 10: Verifying PROD health & DEV/PROD digests'
         echo '=================================================='
         withCredentials([file(credentialsId: 'k3s-prod-kubeconfig', variable: 'PROD_KUBECONFIG')]) {
+          script {
+            try {
+              sh '''
+                sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod get pods,deploy -o wide
+
+                curl -fsS "http://3.19.44.99/healthz" | grep -q 'ok'
+                curl -fsS "http://3.19.44.99/api/version"
+                echo ""
+                curl -fsS "http://3.19.44.99/api/products?limit=2" | grep -q '"products"'
+                echo "PROD smoke test passed: http://3.19.44.99 verified."
+
+                echo "--- DEV vs PROD Image Digests ---"
+                echo "DEV:"
+                sudo /usr/local/bin/k3s kubectl -n opsflow-dev get pod -l 'app in (opsflow-backend,opsflow-frontend)' -o custom-columns='POD:.metadata.name,IMAGE:.status.containerStatuses[0].image,IMAGE_ID:.status.containerStatuses[0].imageID'
+                echo "PROD:"
+                sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod get pod -l 'app in (opsflow-backend,opsflow-frontend)' -o custom-columns='POD:.metadata.name,IMAGE:.status.containerStatuses[0].image,IMAGE_ID:.status.containerStatuses[0].imageID'
+              '''
+            } catch (err) {
+              echo 'PROD verification failed! Triggering automatic kubectl rollout undo...'
+              sh '''
+                sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout undo deployment/opsflow-backend || true
+                sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout undo deployment/opsflow-frontend || true
+                sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout status deployment/opsflow-backend --timeout=120s || true
+                sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout status deployment/opsflow-frontend --timeout=120s || true
+                curl -fsS "http://3.19.44.99/healthz" | grep -q 'ok' || true
+              '''
+              throw err
+            }
+          }
+        }
+      }
+    }
+
+    stage('11. Rollback PROD') {
+      when {
+        expression { return params.ROLLBACK_PROD }
+      }
+      steps {
+        echo '=================================================='
+        echo 'STEP 11: Manual Rollback of PROD to Previous Revision'
+        echo '=================================================='
+        input message: 'Roll back PROD (3.19.44.99) to previous Kubernetes revision?', ok: 'Rollback PROD'
+        withCredentials([file(credentialsId: 'k3s-prod-kubeconfig', variable: 'PROD_KUBECONFIG')]) {
           sh '''
-            sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod get pods,deploy -o wide
+            echo "--- Current PROD revision history ---"
+            sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout history deployment/opsflow-backend
+            sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout history deployment/opsflow-frontend
+
+            sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout undo deployment/opsflow-backend
+            sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout undo deployment/opsflow-frontend
+
+            sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout status deployment/opsflow-backend --timeout=180s
+            sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod rollout status deployment/opsflow-frontend --timeout=180s
 
             curl -fsS "http://3.19.44.99/healthz" | grep -q 'ok'
             curl -fsS "http://3.19.44.99/api/version"
             echo ""
             curl -fsS "http://3.19.44.99/api/products?limit=2" | grep -q '"products"'
-            echo "PROD smoke test passed: http://3.19.44.99 verified."
+            echo "PROD rollback verified: http://3.19.44.99 healthy."
 
-            echo "--- DEV vs PROD Image Digests ---"
-            echo "DEV:"
-            sudo /usr/local/bin/k3s kubectl -n opsflow-dev get pod -l 'app in (opsflow-backend,opsflow-frontend)' -o custom-columns='POD:.metadata.name,IMAGE:.status.containerStatuses[0].image,IMAGE_ID:.status.containerStatuses[0].imageID'
-            echo "PROD:"
-            sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod get pod -l 'app in (opsflow-backend,opsflow-frontend)' -o custom-columns='POD:.metadata.name,IMAGE:.status.containerStatuses[0].image,IMAGE_ID:.status.containerStatuses[0].imageID'
+            sudo /usr/local/bin/k3s kubectl --kubeconfig="${PROD_KUBECONFIG}" -n opsflow-prod get pods -l 'app in (opsflow-backend,opsflow-frontend)' -o custom-columns='POD:.metadata.name,IMAGE:.status.containerStatuses[0].image,IMAGE_ID:.status.containerStatuses[0].imageID'
           '''
         }
       }
