@@ -332,9 +332,8 @@ pipeline {
       }
       steps {
         echo '=================================================='
-        echo 'STEP 11: Manual Rollback of PROD to Previous Revision'
+        echo 'STEP 11: Automated Rollback of PROD to Previous Revision'
         echo '=================================================='
-        input message: 'Roll back PROD (3.19.44.99) to previous Kubernetes revision?', ok: 'Rollback PROD'
         withCredentials([file(credentialsId: 'k3s-prod-kubeconfig', variable: 'PROD_KUBECONFIG')]) {
           sh '''
             echo "--- Current PROD revision history ---"
