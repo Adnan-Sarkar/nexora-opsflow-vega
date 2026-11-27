@@ -58,6 +58,11 @@ spec:
                 secretKeyRef:
                   name: mysql-credentials
                   key: DB_PASSWORD
+          # Keep serving for 10 s after removal from the Service, so a stopping pod never answers 502 (D5-02, rollback-record.md)
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           resources:
             requests:
               cpu: "100m"
