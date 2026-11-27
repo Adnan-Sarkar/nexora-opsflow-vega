@@ -1,4 +1,4 @@
-# Backup and Restore Record — OpsFlow PROD� OpsFlow PROD
+# Backup and Restore Record — OpsFlow PROD
 
 - **Date:** 2026-11-27
 - **Engineer:** Tanvir Hasanat (Team T06 Vega)
