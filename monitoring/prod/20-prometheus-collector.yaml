@@ -1,5 +1,6 @@
 # PROD metrics collector (Prometheus, 6 h retention, no Grafana, no alerting) - DR-4. Redmine D4-04.2
 #  - discovers the OpsFlow backend replicas in opsflow-prod and scrapes kube-state-metrics
+#    and node-exporter (CPU, memory, disk of the PROD node)
 #  - serves /federate on NodePort 30909 = Terraform metrics_port; the security group allows
 #    only the office /32 (approved source), and the endpoint needs TLS + basic auth
 #  - TLS key/cert and the bcrypt password hash come from Secret prometheus-collector-web,
@@ -65,6 +66,23 @@ data:
             target_label: namespace
           - source_labels: [__meta_kubernetes_pod_name]
             target_label: pod
+          - { target_label: team, replacement: vega }
+          - { target_label: env, replacement: prod }
+
+      # Machine health of the PROD node (dashboard: PROD - Server machine)
+      - job_name: node-exporter
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces: { names: [monitoring] }
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_pod_label_app]
+            regex: node-exporter
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_phase]
+            regex: Running
+            action: keep
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: node
           - { target_label: team, replacement: vega }
           - { target_label: env, replacement: prod }
 

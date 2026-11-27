@@ -26,7 +26,7 @@ kubectl -n "$NS" create secret generic grafana-admin \
   --from-literal=admin-user=admin --from-file=admin-password="$SEC/grafana-admin-password" \
   --dry-run=client -o yaml | kubectl apply -f -
 
-log "kube-state-metrics, Prometheus, Grafana"
+log "kube-state-metrics, node-exporter, Prometheus, Grafana"
 kubectl apply -f "$MON/dev/"
 
 log "Restarting Prometheus and Grafana to load the current config and secrets"
@@ -34,6 +34,7 @@ kubectl -n "$NS" rollout restart deployment/prometheus deployment/grafana
 for d in kube-state-metrics prometheus grafana; do
   kubectl -n "$NS" rollout status deployment/$d --timeout=300s
 done
+kubectl -n "$NS" rollout status daemonset/node-exporter --timeout=300s
 
 kubectl -n "$NS" get pods,svc,pvc -o wide
 cat <<MSG

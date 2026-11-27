@@ -13,9 +13,10 @@ $K -n "$NS" create secret generic prometheus-collector-web \
   --from-file=tls.key="$UP/secrets/prod-tls.key" \
   --from-file=web-config.yml="$UP/secrets/prod-web-config.yml" \
   --dry-run=client -o yaml | $K apply -f -
-$K apply -f "$UP/10-kube-state-metrics.yaml" -f "$UP/20-prometheus-collector.yaml"
+$K apply -f "$UP/10-kube-state-metrics.yaml" -f "$UP/11-node-exporter.yaml" -f "$UP/20-prometheus-collector.yaml"
 $K -n "$NS" rollout restart deployment/prometheus-collector
 $K -n "$NS" rollout status deployment/kube-state-metrics --timeout=300s
+$K -n "$NS" rollout status daemonset/node-exporter --timeout=300s
 $K -n "$NS" rollout status deployment/prometheus-collector --timeout=300s
 $K -n "$NS" get pods,svc -o wide
 echo ">>> Local check (TLS + auth required; no password = 401). Waiting for Prometheus to listen..."
