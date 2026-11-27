@@ -98,3 +98,13 @@ _(Do not run `terraform destroy` until final project clean-up on Tuesday 1 Decem
   sudo k3s kubectl -n opsflow-prod rollout undo deployment/opsflow-backend
   sudo k3s kubectl -n opsflow-prod rollout undo deployment/opsflow-frontend
   ```
+
+---
+
+## 5. Full PROD Rebuild & S3 Data Restore (`D5-04.2`)
+
+1. **Preserve S3 Backup:** Before `terraform destroy`, download the latest dump from `s3://nexora-vega-backups-4821/prod/` locally (or target compute only via `terraform destroy -target=aws_instance.prod`). Re-upload the dump to the new bucket after `terraform apply` if full destroy was run.
+2. **Rebuild Infrastructure:** Run `cd terraform/prod && terraform apply -auto-approve` and wait ~90s for `user-data.sh.tftpl` to install K3s (`Ready`) and CloudWatch Agent (K3s uses native ECR auth via the `nexora-vega-ec2` IAM role automatically).
+3. **Deploy Workloads:** Run `ssh -i ~/.ssh/nexora-vega-prod-tanvir ubuntu@<NEW_PUBLIC_IP> "bash -s" < scripts/aws/deploy-prod.sh`, then update `k3s-prod-kubeconfig` in Jenkins with `<NEW_PUBLIC_IP>`.
+4. **Restore MySQL from S3:** Scale `deployment/opsflow-backend` to `0`, stream `aws s3 cp s3://nexora-vega-backups-4821/prod/<dump>.sql.gz - | gunzip` into `mysql-0` (`opsflow` DB), then scale `opsflow-backend` back to `2`.
+5. **Re-apply Monitoring:** Update `<NEW_PUBLIC_IP>` in the monitoring TLS cert and Prometheus config, then run `monitoring/scripts/deploy-prod.ps1`.
