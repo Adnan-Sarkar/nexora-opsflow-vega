@@ -39,7 +39,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: backend
-          image: 072262450408.dkr.ecr.us-east-2.amazonaws.com/opsflow-vega-backend:3b12a33
+          image: 072262450408.dkr.ecr.us-east-2.amazonaws.com/opsflow-vega-backend:5c1fa3b
           imagePullPolicy: Always
           ports:
             - name: http
