@@ -44,6 +44,7 @@ kubectl apply -f k8s/prod/06-backend-service.yaml
 kubectl apply -f k8s/prod/07-frontend-deployment.yaml
 kubectl apply -f k8s/prod/08-frontend-service.yaml
 kubectl apply -f k8s/prod/09-frontend-ingress.yaml
+kubectl apply -f k8s/prod/10-jenkins-deployer-rbac.yaml
 kubectl apply -f k8s/prod/11-mysql-backup-cronjob.yaml
 
 kubectl rollout status deployment/opsflow-backend -n opsflow-prod --timeout=300s
