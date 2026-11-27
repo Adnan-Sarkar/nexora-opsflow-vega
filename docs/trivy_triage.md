@@ -30,3 +30,11 @@ All 20 `HIGH`/`CRITICAL` CVEs caught on Build `#7` (`87c31cb`) were fixed in `fr
 | `opsflow-vega-frontend` | `zlib`               | `CVE-2026-85091`                                                           | HIGH     | `1.3.2-r0` → `1.4-r0`          | Fixed via `apk upgrade --no-cache`                                                                     | **Fixed** (Build `#8`) |
 | `opsflow-vega-frontend` | `nginx`              | `CVE-2026-113425`, `CVE-2026-121810`, `CVE-2026-123007`, `CVE-2026-123633` | CRITICAL | `1.30.6-r1` → patched mainline | Switched base from `nginxinc/nginx-unprivileged:stable-alpine` to `nginxinc/nginx-unprivileged:alpine` | **Fixed** (Build `#9`) |
 | `opsflow-vega-frontend` | `nginx`              | `CVE-2026-118899`, `CVE-2026-123634`                                       | HIGH     | `1.30.6-r1` → patched mainline | Switched base from `nginxinc/nginx-unprivileged:stable-alpine` to `nginxinc/nginx-unprivileged:alpine` | **Fixed** (Build `#9`) |
+
+---
+
+## 3. Release Freeze Verification (Fri 27 Nov 2026 — `5c1fa3b`)
+
+- **Verified Date:** 27 Nov 2026 (Day 5 Release Freeze)
+- **Active PROD Release Tag:** `5c1fa3b` (rebuilt EC2 node `i-0884607df9861ef37`, `http://3.19.44.99`)
+- **Gate Compliance:** Both `opsflow-vega-backend:5c1fa3b` and `opsflow-vega-frontend:5c1fa3b` passed the Trivy gate (`--severity HIGH,CRITICAL --exit-code 1`) with **0 `HIGH` / `CRITICAL` vulnerabilities** and **0 exposed secrets** prior to ECR push and PROD promotion.
