@@ -108,3 +108,5 @@ _(Do not run `terraform destroy` until final project clean-up on Tuesday 1 Decem
 3. **Deploy Workloads:** Run `ssh -i ~/.ssh/nexora-vega-prod-tanvir ubuntu@<NEW_PUBLIC_IP> "bash -s" < scripts/aws/deploy-prod.sh`, then update `k3s-prod-kubeconfig` in Jenkins with `<NEW_PUBLIC_IP>`.
 4. **Restore MySQL from S3:** Scale `deployment/opsflow-backend` to `0`, stream `aws s3 cp s3://nexora-vega-backups-4821/prod/<dump>.sql.gz - | gunzip` into `mysql-0` (`opsflow` DB), then scale `opsflow-backend` back to `2`.
 5. **Re-apply Monitoring:** Update `<NEW_PUBLIC_IP>` in the monitoring TLS cert and Prometheus config, then run `monitoring/scripts/deploy-prod.ps1`.
+
+> **Note (`CORS_ORIGINS`):** `scripts/aws/deploy-prod.sh` automatically patches `CORS_ORIGINS=http://<NEW_PUBLIC_IP>` on `opsflow-backend-config` from IMDSv2 before starting `opsflow-backend`. If you ever re-apply `k8s/prod/02-backend-configmap.yaml` manually, re-patch `CORS_ORIGINS` and run `kubectl rollout restart deploy/opsflow-backend -n opsflow-prod`, then verify a browser `POST` (create order) at `http://<NEW_PUBLIC_IP>`.

@@ -7,6 +7,15 @@ echo "==> [D4-01.1] Applying opsflow-prod namespace and backend ConfigMap..."
 kubectl apply -f k8s/prod/00-namespace.yaml
 kubectl apply -f k8s/prod/02-backend-configmap.yaml
 
+IMDS_TOKEN=$(curl -sf -X PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
+PUBLIC_IP=$(curl -sf -H "X-aws-ec2-metadata-token: $IMDS_TOKEN" http://169.254.169.254/latest/meta-data/public-ipv4)
+if [ -z "$PUBLIC_IP" ]; then
+  echo "ERROR: Could not retrieve public IPv4 from IMDSv2; aborting before backend rollout." >&2
+  exit 1
+fi
+echo "==> Setting CORS_ORIGINS=http://${PUBLIC_IP} in backend ConfigMap..."
+kubectl patch configmap opsflow-backend-config -n opsflow-prod --type merge -p "{\"data\":{\"CORS_ORIGINS\":\"http://${PUBLIC_IP}\"}}"
+
 if ! kubectl get secret mysql-credentials -n opsflow-prod >/dev/null 2>&1; then
   echo "==> [D4-01.1] Generating unique PROD mysql-credentials Secret..."
   ROOT_PW=$(openssl rand -base64 20)
