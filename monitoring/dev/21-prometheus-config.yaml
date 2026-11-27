@@ -1,7 +1,7 @@
 # Team Prometheus configuration (DEV VM). Every series carries team="vega" and env="dev"|"prod".
 # PROD is reached as decided in DR-4: Prometheus connects OUT to the PROD collector on the
 # metrics port (security group: office /32 only), over TLS with the pinned PROD certificate
-# and basic auth. Redmine D4-04.1 / D4-04.2
+# and basic auth. Redmine D4-04.1 / D4-04.2. Alert rules (D5-01.2): ConfigMap prometheus-rules.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -17,6 +17,10 @@ data:
       external_labels:
         team: vega
         monitor: nexora-vega
+
+    # Availability alert rules (D5-01.2) - mounted from ConfigMap prometheus-rules
+    rule_files:
+      - /etc/prometheus/rules/*.yml
 
     scrape_configs:
       # ---------------- DEV (same cluster) ----------------

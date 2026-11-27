@@ -1,0 +1,60 @@
+# Availability alerting (Handbook 3.5: "an availability alert that fires when OpsFlow is down and
+# resolves when it recovers"). Evaluated by the team Prometheus in the DEV VM - outside PROD (DR-4),
+# so it still fires when PROD itself is down. Redmine D5-01.2
+#
+# OpsFlowDown fires for an environment when, for 1 minute, EITHER
+#   - no OpsFlow backend replica answers a scrape (pods gone, crashing, node or path down), OR
+#   - Kubernetes reports 0 available backend replicas (pods exist but fail readiness, e.g. MySQL down).
+# "or vector(0)" turns "no data at all" (every pod deleted / PROD unreachable) into 0, so silence is
+# treated as DOWN instead of being ignored.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-rules
+  namespace: monitoring
+  labels: { app: prometheus, team: vega, env: dev }
+data:
+  opsflow-availability.yml: |
+    groups:
+      - name: opsflow-availability
+        interval: 30s
+        rules:
+          - alert: OpsFlowDown
+            expr: |
+              (sum(up{team="vega",env="prod",job="opsflow-backend"}) or vector(0)) < 1
+              or
+              (sum(kube_deployment_status_replicas_available{team="vega",env="prod",namespace="opsflow-prod",deployment="opsflow-backend"}) or vector(0)) < 1
+            for: 1m
+            labels:
+              severity: critical
+              team: vega
+              env: prod
+            annotations:
+              summary: "OpsFlow is DOWN in PROD"
+              description: "No OpsFlow backend replica in opsflow-prod has been up and available for 1 minute."
+
+          - alert: OpsFlowDown
+            expr: |
+              (sum(up{team="vega",env="dev",job="opsflow-backend"}) or vector(0)) < 1
+              or
+              (sum(kube_deployment_status_replicas_available{team="vega",env="dev",namespace="opsflow-dev",deployment="opsflow-backend"}) or vector(0)) < 1
+            for: 1m
+            labels:
+              severity: critical
+              team: vega
+              env: dev
+            annotations:
+              summary: "OpsFlow is DOWN in DEV"
+              description: "No OpsFlow backend replica in opsflow-dev has been up and available for 1 minute."
+
+          # Tells "PROD is down" apart from "we cannot see PROD" (office IP changed, password/cert, SG).
+          - alert: ProdMetricsPathDown
+            expr: up{team="vega",job="prod-federation"} == 0
+            for: 2m
+            labels:
+              severity: warning
+              team: vega
+              env: prod
+            annotations:
+              summary: "Team Prometheus cannot reach the PROD collector"
+              description: "Federation from https://3.19.44.99:30909 is failing - check office IP, SG rule, password/certificate (DR-4)."
