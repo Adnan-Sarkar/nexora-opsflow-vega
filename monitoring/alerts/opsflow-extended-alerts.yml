@@ -1,0 +1,73 @@
+groups:
+  - name: opsflow-performance-and-stability
+    interval: 30s
+    rules:
+      - alert: OpsFlowHighErrorRate
+        expr: |
+          (
+            sum by (env, team) (rate(opsflow_http_requests_total{team="vega", status_code=~"5.."}[5m]))
+            /
+            clamp_min(sum by (env, team) (rate(opsflow_http_requests_total{team="vega"}[5m])), 0.001)
+          ) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+          team: vega
+        annotations:
+          summary: "High 5xx error rate in {{ $labels.env | toUpper }}"
+          description: "More than 5% of HTTP requests returned 5xx errors over the last 5 minutes."
+
+      - alert: OpsFlowHighLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le, env, team) (rate(opsflow_http_request_duration_seconds_bucket{team="vega"}[5m]))
+          ) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+          team: vega
+        annotations:
+          summary: "High API p95 latency in {{ $labels.env | toUpper }}"
+          description: "95th percentile HTTP request latency exceeded 500ms for 2 minutes."
+
+      - alert: OpsFlowPodCrashLooping
+        expr: |
+          increase(kube_pod_container_status_restarts_total{team="vega", namespace=~"opsflow-.*"}[15m]) > 2
+        for: 1m
+        labels:
+          severity: critical
+          team: vega
+        annotations:
+          summary: "Pod crash-looping in {{ $labels.env | toUpper }} ({{ $labels.pod }})"
+          description: "Container {{ $labels.container }} restarted more than 2 times in the last 15 minutes."
+
+      - alert: OpsFlowReplicaMismatch
+        expr: |
+          (
+            sum by (namespace, deployment) (kube_deployment_spec_replicas{namespace=~"opsflow-.*"})
+            -
+            sum by (namespace, deployment) (kube_deployment_status_replicas_available{namespace=~"opsflow-.*"})
+          ) > 0
+        for: 3m
+        labels:
+          severity: warning
+          team: vega
+        annotations:
+          summary: "Deployment replica shortage in {{ $labels.namespace }} ({{ $labels.deployment }})"
+          description: "Available replicas are lower than desired replicas for deployment {{ $labels.deployment }}."
+
+      - alert: OpsFlowPVCStorageHigh
+        expr: |
+          (
+            kubelet_volume_stats_used_bytes{team="vega"}
+            /
+            kubelet_volume_stats_capacity_bytes{team="vega"}
+          ) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          team: vega
+        annotations:
+          summary: "PVC disk usage above 85% in {{ $labels.env | toUpper }} ({{ $labels.persistentvolumeclaim }})"
+          description: "PersistentVolumeClaim {{ $labels.persistentvolumeclaim }} has exceeded 85% capacity."
