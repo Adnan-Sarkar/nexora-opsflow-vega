@@ -1,6 +1,6 @@
 # Team Grafana (DEV VM). UI on the host-only network only: http://192.168.56.10:30300
 # Login: admin / password in monitoring/.secrets/grafana-admin-password (never in Git).
-# Data source and the team dashboard are provisioned from code. Redmine D4-04.1, dashboard v2: D5-01.1
+# Data source and the team dashboard are provisioned from code. Redmine D4-04.1, dashboard v4 (plain language, DEV/PROD x 3 sections): D5-01.1
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -40,14 +40,16 @@ data:
     {
       "uid": "nexora-vega",
       "title": "Nexora OpsFlow — Team Vega",
+      "description": "Plain-language view of OpsFlow in DEV and PROD: application, cluster and server machine (D5-01.1). Red markers = availability alert firing (D5-01.2).",
       "tags": [
         "vega",
         "opsflow"
       ],
       "timezone": "browser",
       "schemaVersion": 39,
-      "version": 3,
+      "version": 4,
       "editable": true,
+      "graphTooltip": 1,
       "refresh": "30s",
       "time": {
         "from": "now-1h",
@@ -74,34 +76,97 @@ data:
             },
             "enable": true,
             "iconColor": "red",
-            "name": "OpsFlowDown firing",
+            "name": "OpsFlow is down (alert)",
             "expr": "ALERTS{team=\"vega\",alertname=\"OpsFlowDown\",alertstate=\"firing\"}",
             "step": "30s",
-            "titleFormat": "OpsFlowDown firing",
+            "titleFormat": "OpsFlow is down ({{env}})",
             "textFormat": "{{env}}",
-            "tagKeys": "env,severity",
             "useValueForTime": false
           }
         ]
       },
+      "templating": {
+        "list": []
+      },
       "panels": [
         {
           "id": 1,
+          "type": "text",
+          "title": "",
+          "gridPos": {
+            "x": 0,
+            "y": 0,
+            "w": 24,
+            "h": 4
+          },
+          "options": {
+            "mode": "markdown",
+            "content": "### How to read this dashboard\nThe page has two halves. **DEV** (top) is the practice copy on the team VM. **PROD** (bottom) is the live system on AWS that Nexora's staff use. Each half answers the same three questions:\n**1 · Application** — is the app serving users?  **2 · Cluster** — are the app's containers healthy?  **3 · Server machine** — does the computer have enough power?\n\n**Green** = fine · **Yellow** = keep an eye on it · **Red** = needs action. Hover over the **ⓘ** next to a title for a short explanation. Red vertical lines on the graphs = the *OpsFlow is down* alert fired."
+          },
+          "transparent": true
+        },
+        {
+          "id": 2,
+          "type": "text",
+          "title": "",
+          "gridPos": {
+            "x": 0,
+            "y": 4,
+            "w": 24,
+            "h": 2
+          },
+          "options": {
+            "mode": "markdown",
+            "content": "## DEV environment · practice copy on the team VM (192.168.56.10)"
+          },
+          "transparent": true
+        },
+        {
+          "id": 3,
+          "type": "row",
+          "title": "DEV · 1 · Application — is the app serving users?",
+          "collapsed": false,
+          "panels": [],
+          "gridPos": {
+            "x": 0,
+            "y": 6,
+            "w": 24,
+            "h": 1
+          }
+        },
+        {
+          "id": 4,
           "type": "stat",
-          "title": "OpsFlow backend up (DEV)",
-          "description": "Backend replicas answering the team Prometheus in DEV.",
+          "title": "App status",
+          "description": "Online = at least one copy of the OpsFlow backend is running and accepting work. Offline = staff cannot use OpsFlow; the 'OpsFlow is down' alert fires after 1 minute.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
             "x": 0,
-            "y": 0,
+            "y": 7,
             "w": 6,
-            "h": 4
+            "h": 5
           },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(sum(kube_deployment_status_replicas_available{team=\"vega\",env=\"dev\",namespace=\"opsflow-dev\",deployment=\"opsflow-backend\"}) or vector(0)) > bool 0",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
           "fieldConfig": {
             "defaults": {
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
@@ -115,7 +180,24 @@ data:
                   }
                 ]
               },
-              "noValue": "0"
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "1": {
+                      "text": "Online",
+                      "color": "green",
+                      "index": 0
+                    },
+                    "0": {
+                      "text": "Offline",
+                      "color": "red",
+                      "index": 1
+                    }
+                  }
+                }
+              ],
+              "noValue": "Offline"
             },
             "overrides": []
           },
@@ -128,51 +210,59 @@ data:
               "values": false
             },
             "colorMode": "background",
-            "textMode": "value_and_name"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum(up{team=\"vega\",env=\"dev\",job=\"opsflow-backend\"}) or vector(0)",
-              "legendFormat": "dev",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              }
-            }
-          ]
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
         },
         {
-          "id": 2,
+          "id": 5,
           "type": "stat",
-          "title": "OpsFlow backend up (PROD)",
-          "description": "Backend replicas on PROD, collected through the PROD collector (DR-4).",
+          "title": "Requests per minute",
+          "description": "How many requests the app received per minute (average of the last 5 minutes). Automatic health checks are not counted, so this is real use of the app.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
             "x": 6,
-            "y": 0,
+            "y": 7,
             "w": 6,
-            "h": 4
+            "h": 5
           },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"dev\",route!~\"/health.*\"}[5m])) * 60",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
           "fieldConfig": {
             "defaults": {
+              "unit": "reqpm",
+              "color": {
+                "mode": "thresholds"
+              },
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
                   {
-                    "color": "red",
+                    "color": "blue",
                     "value": null
-                  },
-                  {
-                    "color": "green",
-                    "value": 1
                   }
                 ]
               },
-              "noValue": "0"
+              "mappings": [],
+              "decimals": 1,
+              "noValue": "No traffic"
             },
             "overrides": []
           },
@@ -185,37 +275,47 @@ data:
               "values": false
             },
             "colorMode": "background",
-            "textMode": "value_and_name"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum(up{team=\"vega\",env=\"prod\",job=\"opsflow-backend\"}) or vector(0)",
-              "legendFormat": "prod",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              }
-            }
-          ]
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
         },
         {
-          "id": 3,
+          "id": 6,
           "type": "stat",
-          "title": "PROD metrics path reachable",
-          "description": "1 = the DEV-VM Prometheus can pull PROD over TLS + basic auth.",
+          "title": "Successful responses",
+          "description": "Share of requests answered without a server error (5xx). 100% = no user saw an error. Yellow below 99%, red below 95%. Shows 'No traffic' when nobody used the app.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
             "x": 12,
-            "y": 0,
+            "y": 7,
             "w": 6,
-            "h": 4
+            "h": 5
           },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"dev\",route!~\"/health.*\",status_code!~\"5..\"}[5m])) / sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"dev\",route!~\"/health.*\"}[5m]))) and on() (sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"dev\",route!~\"/health.*\"}[5m])) > 0)",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
           "fieldConfig": {
             "defaults": {
+              "unit": "percentunit",
+              "color": {
+                "mode": "thresholds"
+              },
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
@@ -224,12 +324,18 @@ data:
                     "value": null
                   },
                   {
+                    "color": "#EAB839",
+                    "value": 0.95
+                  },
+                  {
                     "color": "green",
-                    "value": 1
+                    "value": 0.99
                   }
                 ]
               },
-              "noValue": "0"
+              "mappings": [],
+              "decimals": 1,
+              "noValue": "No traffic"
             },
             "overrides": []
           },
@@ -242,37 +348,281 @@ data:
               "values": false
             },
             "colorMode": "background",
-            "textMode": "value_and_name"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum(up{team=\"vega\",job=\"prod-federation\"}) or vector(0)",
-              "legendFormat": "federation",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              }
-            }
-          ]
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
         },
         {
-          "id": 4,
+          "id": 7,
           "type": "stat",
-          "title": "Availability alerts firing",
-          "description": "Prometheus rule OpsFlowDown (monitoring/dev/23-prometheus-rules.yaml). Red = OpsFlow down in an environment for 1 minute.",
+          "title": "Response time (95% of requests)",
+          "description": "95 out of 100 requests were answered faster than this. Under 0.3 s feels instant (green); over 1 s feels slow (red).",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
             "x": 18,
-            "y": 0,
+            "y": 7,
             "w": 6,
-            "h": 4
+            "h": 5
           },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(opsflow_http_request_duration_seconds_bucket{team=\"vega\",env=\"dev\",route!~\"/health.*\"}[5m]))) and on() (sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"dev\",route!~\"/health.*\"}[5m])) > 0)",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
           "fieldConfig": {
             "defaults": {
+              "unit": "s",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "#EAB839",
+                    "value": 0.3
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              },
+              "mappings": [],
+              "decimals": 2,
+              "noValue": "No traffic"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 8,
+          "type": "timeseries",
+          "title": "Requests per minute — successful vs. problems",
+          "description": "Green = answered normally. Orange = rejected because the request was wrong (for example a missing field, 4xx). Red = the app failed (5xx) - this is what should stay at zero.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 12,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"dev\",route!~\"/health.*\",status_code!~\"4..|5..\"}[5m])) * 60",
+              "legendFormat": "Successful",
+              "refId": "A",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"dev\",route!~\"/health.*\",status_code=~\"4..\"}[5m])) * 60) or on() (vector(0) and on() (sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"dev\",route!~\"/health.*\"}[5m])) > 0))",
+              "legendFormat": "Rejected (bad request)",
+              "refId": "B",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"dev\",route!~\"/health.*\",status_code=~\"5..\"}[5m])) * 60) or on() (vector(0) and on() (sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"dev\",route!~\"/health.*\"}[5m])) > 0))",
+              "legendFormat": "Server errors",
+              "refId": "C",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqpm",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "gradientMode": "none",
+                "showPoints": "never",
+                "spanNulls": true,
+                "axisSoftMin": 0,
+                "lineInterpolation": "smooth",
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "color": {
+                "mode": "palette-classic"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              },
+              "min": 0,
+              "decimals": 1
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Successful"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "green"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Rejected (bad request)"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "orange"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Server errors"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "red"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 9,
+          "type": "timeseries",
+          "title": "Response time",
+          "description": "How long users waited for an answer. 'Typical' = half of the requests were faster. 'Slowest 5%' = the waiting time of the slowest requests. The dashed line marks 1 second.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 12,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "histogram_quantile(0.50, sum by (le) (rate(opsflow_http_request_duration_seconds_bucket{team=\"vega\",env=\"dev\",route!~\"/health.*\"}[5m]))) and on() (sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"dev\",route!~\"/health.*\"}[5m])) > 0)",
+              "legendFormat": "Typical request",
+              "refId": "A",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(opsflow_http_request_duration_seconds_bucket{team=\"vega\",env=\"dev\",route!~\"/health.*\"}[5m]))) and on() (sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"dev\",route!~\"/health.*\"}[5m])) > 0)",
+              "legendFormat": "Slowest 5%",
+              "refId": "B",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "gradientMode": "none",
+                "showPoints": "never",
+                "spanNulls": true,
+                "axisSoftMin": 0,
+                "lineInterpolation": "smooth",
+                "thresholdsStyle": {
+                  "mode": "dashed"
+                }
+              },
+              "color": {
+                "mode": "palette-classic"
+              },
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
@@ -286,7 +636,119 @@ data:
                   }
                 ]
               },
-              "noValue": "0"
+              "min": 0,
+              "decimals": 2
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Typical request"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Slowest 5%"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "purple"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 10,
+          "type": "row",
+          "title": "DEV · 2 · Cluster — are the app's containers healthy?",
+          "collapsed": false,
+          "panels": [],
+          "gridPos": {
+            "x": 0,
+            "y": 20,
+            "w": 24,
+            "h": 1
+          }
+        },
+        {
+          "id": 11,
+          "type": "stat",
+          "title": "Backend copies ready",
+          "description": "The backend does the work behind the screens. We run 2 copies, so one can fail or be updated without users noticing. Green = 2 or more, yellow = only 1, red = none.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 21,
+            "w": 4,
+            "h": 5
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(kube_deployment_status_replicas_available{team=\"vega\",env=\"dev\",namespace=\"opsflow-dev\",deployment=\"opsflow-backend\"}) or vector(0)",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "#EAB839",
+                    "value": 1
+                  },
+                  {
+                    "color": "green",
+                    "value": 2
+                  }
+                ]
+              },
+              "mappings": [],
+              "decimals": 0
             },
             "overrides": []
           },
@@ -299,463 +761,2907 @@ data:
               "values": false
             },
             "colorMode": "background",
-            "textMode": "value_and_name"
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "count(ALERTS{team=\"vega\",alertname=\"OpsFlowDown\",alertstate=\"firing\"}) or vector(0)",
-              "legendFormat": "OpsFlowDown",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              }
-            }
-          ]
-        },
-        {
-          "id": 5,
-          "type": "timeseries",
-          "title": "Availability: backend replicas up and available (DEV vs PROD)",
-          "description": "The signal behind the OpsFlowDown alert: 0 in an environment for 1 minute fires it. Red markers = alert firing.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "gridPos": {
-            "x": 0,
-            "y": 4,
-            "w": 24,
-            "h": 8
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "bottom",
-              "showLegend": true,
-              "calcs": [
-                "lastNotNull",
-                "max"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum(up{team=\"vega\",env=\"dev\",job=\"opsflow-backend\"}) or vector(0)",
-              "legendFormat": "dev up",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              }
-            },
-            {
-              "refId": "B",
-              "expr": "sum(up{team=\"vega\",env=\"prod\",job=\"opsflow-backend\"}) or vector(0)",
-              "legendFormat": "prod up",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              }
-            },
-            {
-              "refId": "C",
-              "expr": "sum by (env) (kube_deployment_status_replicas_available{team=\"vega\",namespace=~\"opsflow-.*\",deployment=\"opsflow-backend\"})",
-              "legendFormat": "{{env}} available",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              }
-            }
-          ]
-        },
-        {
-          "id": 6,
-          "type": "timeseries",
-          "title": "API requests per second, excluding health checks",
-          "description": "User/API traffic only; Kubernetes probe calls to /health/* are excluded.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "gridPos": {
-            "x": 0,
-            "y": 12,
-            "w": 12,
-            "h": 8
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "reqps"
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "bottom",
-              "showLegend": true,
-              "calcs": [
-                "lastNotNull",
-                "max"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum by (env) (rate(opsflow_http_requests_total{team=\"vega\",route!~\"/health.*\"}[5m]))",
-              "legendFormat": "{{env}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              }
-            }
-          ]
-        },
-        {
-          "id": 7,
-          "type": "timeseries",
-          "title": "API error ratio (5xx), excluding health checks",
-          "description": "Share of API requests answered with 5xx (0 = no errors). Health-check calls, incl. readiness 503s at pod start-up, are excluded.",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "gridPos": {
-            "x": 12,
-            "y": 12,
-            "w": 12,
-            "h": 8
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "percentunit"
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "bottom",
-              "showLegend": true,
-              "calcs": [
-                "lastNotNull",
-                "max"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "1 - (sum by (env) (rate(opsflow_http_requests_total{team=\"vega\",route!~\"/health.*\",status_code!~\"5..\"}[5m])) / sum by (env) (rate(opsflow_http_requests_total{team=\"vega\",route!~\"/health.*\"}[5m])))",
-              "legendFormat": "{{env}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              }
-            }
-          ]
-        },
-        {
-          "id": 8,
-          "type": "timeseries",
-          "title": "API p95 latency, excluding health checks",
-          "description": "",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "gridPos": {
-            "x": 0,
-            "y": 20,
-            "w": 12,
-            "h": 8
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "s"
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "bottom",
-              "showLegend": true,
-              "calcs": [
-                "lastNotNull",
-                "max"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "histogram_quantile(0.95, sum by (env, le) (rate(opsflow_http_request_duration_seconds_bucket{team=\"vega\",route!~\"/health.*\"}[5m])))",
-              "legendFormat": "{{env}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              }
-            }
-          ]
-        },
-        {
-          "id": 9,
-          "type": "timeseries",
-          "title": "Requests per second by route (DEV vs PROD)",
-          "description": "",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "gridPos": {
-            "x": 12,
-            "y": 20,
-            "w": 12,
-            "h": 8
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "reqps"
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "bottom",
-              "showLegend": true,
-              "calcs": [
-                "lastNotNull",
-                "max"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum by (env, route) (rate(opsflow_http_requests_total{team=\"vega\",route!~\"/health.*\"}[5m]))",
-              "legendFormat": "{{env}} {{route}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              }
-            }
-          ]
-        },
-        {
-          "id": 10,
-          "type": "timeseries",
-          "title": "Pod container restarts (OpsFlow namespaces)",
-          "description": "A step up = a container crashed and was restarted (self-healing).",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "gridPos": {
-            "x": 0,
-            "y": 28,
-            "w": 12,
-            "h": 8
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "bottom",
-              "showLegend": true,
-              "calcs": [
-                "lastNotNull",
-                "max"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum by (env, pod) (kube_pod_container_status_restarts_total{team=\"vega\",namespace=~\"opsflow-.*\"})",
-              "legendFormat": "{{env}} {{pod}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              }
-            }
-          ]
-        },
-        {
-          "id": 11,
-          "type": "timeseries",
-          "title": "Ready pods by environment",
-          "description": "",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "gridPos": {
-            "x": 12,
-            "y": 28,
-            "w": 12,
-            "h": 8
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "bottom",
-              "showLegend": true,
-              "calcs": [
-                "lastNotNull",
-                "max"
-              ]
-            },
-            "tooltip": {
-              "mode": "multi"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "sum by (env) (kube_pod_status_ready{team=\"vega\",namespace=~\"opsflow-.*\",condition=\"true\"})",
-              "legendFormat": "{{env}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              }
-            }
-          ]
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
         },
         {
           "id": 12,
-          "type": "timeseries",
-          "title": "Backend memory (RSS) per pod",
-          "description": "Limit is 256 MiB per backend container.",
+          "type": "stat",
+          "title": "Website copies ready",
+          "description": "The website (frontend) is the screen users see. Also 2 copies. Green = 2 or more, yellow = only 1, red = none.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
-            "x": 0,
-            "y": 36,
-            "w": 12,
-            "h": 8
+            "x": 4,
+            "y": 21,
+            "w": 4,
+            "h": 5
           },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(kube_deployment_status_replicas_available{team=\"vega\",env=\"dev\",namespace=\"opsflow-dev\",deployment=\"opsflow-frontend\"}) or vector(0)",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
           "fieldConfig": {
             "defaults": {
-              "unit": "bytes"
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "#EAB839",
+                    "value": 1
+                  },
+                  {
+                    "color": "green",
+                    "value": 2
+                  }
+                ]
+              },
+              "mappings": [],
+              "decimals": 0
             },
             "overrides": []
           },
           "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "bottom",
-              "showLegend": true,
+            "reduceOptions": {
               "calcs": [
-                "lastNotNull",
-                "max"
-              ]
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
             },
-            "tooltip": {
-              "mode": "multi"
-            }
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "expr": "opsflow_process_process_resident_memory_bytes{team=\"vega\"}",
-              "legendFormat": "{{env}} {{pod}}",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "prometheus"
-              }
-            }
-          ]
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
         },
         {
           "id": 13,
-          "type": "timeseries",
-          "title": "Backend CPU per pod",
-          "description": "",
+          "type": "stat",
+          "title": "Database",
+          "description": "The MySQL database that stores products and orders. Ready = it accepts connections.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 8,
+            "y": 21,
+            "w": 4,
+            "h": 5
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(sum(kube_statefulset_status_replicas_ready{team=\"vega\",env=\"dev\",namespace=\"opsflow-dev\",statefulset=\"mysql\"}) or vector(0)) > bool 0",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              },
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "1": {
+                      "text": "Ready",
+                      "color": "green",
+                      "index": 0
+                    },
+                    "0": {
+                      "text": "Not ready",
+                      "color": "red",
+                      "index": 1
+                    }
+                  }
+                }
+              ]
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 14,
+          "type": "stat",
+          "title": "Containers with a problem",
+          "description": "Containers that are waiting, failed, or running but not ready to take work. Should be 0. It can show 1 for a few seconds during an update - that is normal.",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
           },
           "gridPos": {
             "x": 12,
-            "y": 36,
-            "w": 12,
-            "h": 8
+            "y": 21,
+            "w": 4,
+            "h": 5
           },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(count(kube_pod_status_phase{team=\"vega\",env=\"dev\",namespace=\"opsflow-dev\",phase=~\"Pending|Failed|Unknown\"} == 1) or vector(0)) + (count((kube_pod_status_ready{team=\"vega\",env=\"dev\",namespace=\"opsflow-dev\",condition=\"true\"} == 0) and on(pod) (kube_pod_status_phase{team=\"vega\",env=\"dev\",namespace=\"opsflow-dev\",phase=\"Running\"} == 1)) or vector(0))",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
           "fieldConfig": {
             "defaults": {
-              "unit": "cores"
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              },
+              "mappings": [],
+              "decimals": 0
             },
             "overrides": []
           },
           "options": {
-            "legend": {
-              "displayMode": "table",
-              "placement": "bottom",
-              "showLegend": true,
+            "reduceOptions": {
               "calcs": [
-                "lastNotNull",
-                "max"
-              ]
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
             },
-            "tooltip": {
-              "mode": "multi"
-            }
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 15,
+          "type": "stat",
+          "title": "Restarts in the last hour",
+          "description": "How often a container crashed and Kubernetes restarted it automatically. 0 is normal. A number that keeps growing means something keeps failing.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 21,
+            "w": 4,
+            "h": 5
           },
           "targets": [
             {
-              "refId": "A",
-              "expr": "rate(opsflow_process_process_cpu_seconds_total{team=\"vega\"}[5m])",
-              "legendFormat": "{{env}} {{pod}}",
               "datasource": {
                 "type": "prometheus",
                 "uid": "prometheus"
-              }
+              },
+              "expr": "round(sum(increase(kube_pod_container_status_restarts_total{team=\"vega\",env=\"dev\",namespace=\"opsflow-dev\"}[1h]))) or vector(0)",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
             }
-          ]
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "#EAB839",
+                    "value": 1
+                  },
+                  {
+                    "color": "red",
+                    "value": 3
+                  }
+                ]
+              },
+              "mappings": [],
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 16,
+          "type": "stat",
+          "title": "Fresh data from DEV",
+          "description": "Yes = Prometheus is collecting DEV's numbers right now. No = the DEV numbers on this page are old.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 20,
+            "y": 21,
+            "w": 4,
+            "h": 5
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "min(up{team=\"vega\",env=\"dev\",job=~\"kube-state-metrics|node-exporter\"}) or vector(0)",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              },
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "1": {
+                      "text": "Yes",
+                      "color": "green",
+                      "index": 0
+                    },
+                    "0": {
+                      "text": "No",
+                      "color": "red",
+                      "index": 1
+                    }
+                  }
+                }
+              ]
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 17,
+          "type": "state-timeline",
+          "title": "Each container over time (green = ready, red = not ready)",
+          "description": "One line per container (pod). Green = ready to serve. Red = starting, stopping or broken. During an update you will see a new line turn green before an old one disappears.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 26,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "kube_pod_status_ready{team=\"vega\",env=\"dev\",namespace=\"opsflow-dev\",condition=\"true\"} and on(pod) (kube_pod_status_phase{team=\"vega\",env=\"dev\",namespace=\"opsflow-dev\",phase=~\"Running|Pending|Failed|Unknown\"} == 1)",
+              "legendFormat": "{{pod}}",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              },
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "1": {
+                      "text": "Ready",
+                      "color": "green",
+                      "index": 0
+                    },
+                    "0": {
+                      "text": "Not ready",
+                      "color": "red",
+                      "index": 1
+                    }
+                  }
+                }
+              ],
+              "custom": {
+                "fillOpacity": 80,
+                "lineWidth": 0
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "showValue": "never",
+            "mergeValues": true,
+            "rowHeight": 0.8,
+            "alignValue": "left",
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": false
+            },
+            "tooltip": {
+              "mode": "single"
+            }
+          }
+        },
+        {
+          "id": 18,
+          "type": "timeseries",
+          "title": "Ready copies of each part",
+          "description": "How many copies of each part were ready over time. A drop shows when something failed or was being updated.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 26,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(kube_deployment_status_replicas_available{team=\"vega\",env=\"dev\",namespace=\"opsflow-dev\",deployment=\"opsflow-backend\"})",
+              "legendFormat": "Backend",
+              "refId": "A",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(kube_deployment_status_replicas_available{team=\"vega\",env=\"dev\",namespace=\"opsflow-dev\",deployment=\"opsflow-frontend\"})",
+              "legendFormat": "Website",
+              "refId": "B",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(kube_statefulset_status_replicas_ready{team=\"vega\",env=\"dev\",namespace=\"opsflow-dev\",statefulset=\"mysql\"})",
+              "legendFormat": "Database",
+              "refId": "C",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "gradientMode": "none",
+                "showPoints": "never",
+                "spanNulls": true,
+                "axisSoftMin": 0,
+                "lineInterpolation": "stepAfter",
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "color": {
+                "mode": "palette-classic"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              },
+              "min": 0,
+              "decimals": 0
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Backend"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Website"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "green"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Database"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "orange"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 19,
+          "type": "row",
+          "title": "DEV · 3 · Server machine — does the computer have enough power?",
+          "collapsed": false,
+          "panels": [],
+          "gridPos": {
+            "x": 0,
+            "y": 34,
+            "w": 24,
+            "h": 1
+          }
+        },
+        {
+          "id": 20,
+          "type": "gauge",
+          "title": "Processor (CPU) in use",
+          "description": "How busy the processor of the team VM on the laptop is. Under 70% is comfortable. Over 85% for a long time means the server is too small.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 35,
+            "w": 6,
+            "h": 6
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{team=\"vega\",env=\"dev\",job=\"node-exporter\",mode=\"idle\"}[5m])))",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "decimals": 0,
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "#EAB839",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              },
+              "noValue": "No data"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdMarkers": true,
+            "showThresholdLabels": false
+          }
+        },
+        {
+          "id": 21,
+          "type": "gauge",
+          "title": "Memory (RAM) in use",
+          "description": "How much of the memory of the team VM on the laptop is in use. Over 85% risks containers being stopped for lack of memory.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 6,
+            "y": 35,
+            "w": 6,
+            "h": 6
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100 * (1 - sum(node_memory_MemAvailable_bytes{team=\"vega\",env=\"dev\",job=\"node-exporter\"}) / sum(node_memory_MemTotal_bytes{team=\"vega\",env=\"dev\",job=\"node-exporter\"}))",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "decimals": 0,
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "#EAB839",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              },
+              "noValue": "No data"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdMarkers": true,
+            "showThresholdLabels": false
+          }
+        },
+        {
+          "id": 22,
+          "type": "gauge",
+          "title": "Disk space in use",
+          "description": "How full the main disk of the team VM on the laptop is (images, database, logs). Over 85% needs cleaning up or a bigger disk.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 35,
+            "w": 6,
+            "h": 6
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100 * (1 - sum(node_filesystem_avail_bytes{team=\"vega\",env=\"dev\",job=\"node-exporter\",mountpoint=\"/\"}) / sum(node_filesystem_size_bytes{team=\"vega\",env=\"dev\",job=\"node-exporter\",mountpoint=\"/\"}))",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "decimals": 0,
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "#EAB839",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              },
+              "noValue": "No data"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdMarkers": true,
+            "showThresholdLabels": false
+          }
+        },
+        {
+          "id": 23,
+          "type": "stat",
+          "title": "Server size",
+          "description": "The size of the team VM on the laptop: processor cores, total memory, total disk, and how long it has been running since the last restart.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 18,
+            "y": 35,
+            "w": 6,
+            "h": 6
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "count(node_cpu_seconds_total{team=\"vega\",env=\"dev\",job=\"node-exporter\",mode=\"idle\"})",
+              "legendFormat": "Processor cores",
+              "refId": "A",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(node_memory_MemTotal_bytes{team=\"vega\",env=\"dev\",job=\"node-exporter\"})",
+              "legendFormat": "Memory",
+              "refId": "B",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(node_filesystem_size_bytes{team=\"vega\",env=\"dev\",job=\"node-exporter\",mountpoint=\"/\"})",
+              "legendFormat": "Disk",
+              "refId": "C",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "time() - max(node_boot_time_seconds{team=\"vega\",env=\"dev\",job=\"node-exporter\"})",
+              "legendFormat": "Running for",
+              "refId": "D",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "blue",
+                    "value": null
+                  }
+                ]
+              },
+              "mappings": [],
+              "noValue": "No data"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "A"
+                },
+                "properties": [
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "B"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "bytes"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "C"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "bytes"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "D"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "dtdurations"
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "none",
+            "graphMode": "none",
+            "textMode": "value_and_name",
+            "justifyMode": "center",
+            "orientation": "horizontal",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 24,
+          "type": "timeseries",
+          "title": "Processor, memory and disk use over time",
+          "description": "The same three numbers as above, over time. The dashed red line marks 85% - staying above it means the server needs more capacity.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 41,
+            "w": 24,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{team=\"vega\",env=\"dev\",job=\"node-exporter\",mode=\"idle\"}[5m])))",
+              "legendFormat": "Processor",
+              "refId": "A",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100 * (1 - sum(node_memory_MemAvailable_bytes{team=\"vega\",env=\"dev\",job=\"node-exporter\"}) / sum(node_memory_MemTotal_bytes{team=\"vega\",env=\"dev\",job=\"node-exporter\"}))",
+              "legendFormat": "Memory",
+              "refId": "B",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100 * (1 - sum(node_filesystem_avail_bytes{team=\"vega\",env=\"dev\",job=\"node-exporter\",mountpoint=\"/\"}) / sum(node_filesystem_size_bytes{team=\"vega\",env=\"dev\",job=\"node-exporter\",mountpoint=\"/\"}))",
+              "legendFormat": "Disk",
+              "refId": "C",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "gradientMode": "none",
+                "showPoints": "never",
+                "spanNulls": true,
+                "axisSoftMin": 0,
+                "lineInterpolation": "smooth",
+                "thresholdsStyle": {
+                  "mode": "dashed"
+                }
+              },
+              "color": {
+                "mode": "palette-classic"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              },
+              "min": 0,
+              "max": 100,
+              "decimals": 0
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Processor"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Memory"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "purple"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Disk"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "orange"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 25,
+          "type": "text",
+          "title": "",
+          "gridPos": {
+            "x": 0,
+            "y": 49,
+            "w": 24,
+            "h": 2
+          },
+          "options": {
+            "mode": "markdown",
+            "content": "## PROD environment · live system on AWS (3.19.44.99)"
+          },
+          "transparent": true
+        },
+        {
+          "id": 26,
+          "type": "row",
+          "title": "PROD · 1 · Application — is the app serving users?",
+          "collapsed": false,
+          "panels": [],
+          "gridPos": {
+            "x": 0,
+            "y": 51,
+            "w": 24,
+            "h": 1
+          }
+        },
+        {
+          "id": 27,
+          "type": "stat",
+          "title": "App status",
+          "description": "Online = at least one copy of the OpsFlow backend is running and accepting work. Offline = staff cannot use OpsFlow; the 'OpsFlow is down' alert fires after 1 minute.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 52,
+            "w": 6,
+            "h": 5
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(sum(kube_deployment_status_replicas_available{team=\"vega\",env=\"prod\",namespace=\"opsflow-prod\",deployment=\"opsflow-backend\"}) or vector(0)) > bool 0",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              },
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "1": {
+                      "text": "Online",
+                      "color": "green",
+                      "index": 0
+                    },
+                    "0": {
+                      "text": "Offline",
+                      "color": "red",
+                      "index": 1
+                    }
+                  }
+                }
+              ],
+              "noValue": "Offline"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 28,
+          "type": "stat",
+          "title": "Requests per minute",
+          "description": "How many requests the app received per minute (average of the last 5 minutes). Automatic health checks are not counted, so this is real use of the app.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 6,
+            "y": 52,
+            "w": 6,
+            "h": 5
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"prod\",route!~\"/health.*\"}[5m])) * 60",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqpm",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "blue",
+                    "value": null
+                  }
+                ]
+              },
+              "mappings": [],
+              "decimals": 1,
+              "noValue": "No traffic"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 29,
+          "type": "stat",
+          "title": "Successful responses",
+          "description": "Share of requests answered without a server error (5xx). 100% = no user saw an error. Yellow below 99%, red below 95%. Shows 'No traffic' when nobody used the app.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 52,
+            "w": 6,
+            "h": 5
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"prod\",route!~\"/health.*\",status_code!~\"5..\"}[5m])) / sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"prod\",route!~\"/health.*\"}[5m]))) and on() (sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"prod\",route!~\"/health.*\"}[5m])) > 0)",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "#EAB839",
+                    "value": 0.95
+                  },
+                  {
+                    "color": "green",
+                    "value": 0.99
+                  }
+                ]
+              },
+              "mappings": [],
+              "decimals": 1,
+              "noValue": "No traffic"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 30,
+          "type": "stat",
+          "title": "Response time (95% of requests)",
+          "description": "95 out of 100 requests were answered faster than this. Under 0.3 s feels instant (green); over 1 s feels slow (red).",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 18,
+            "y": 52,
+            "w": 6,
+            "h": 5
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(opsflow_http_request_duration_seconds_bucket{team=\"vega\",env=\"prod\",route!~\"/health.*\"}[5m]))) and on() (sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"prod\",route!~\"/health.*\"}[5m])) > 0)",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "#EAB839",
+                    "value": 0.3
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              },
+              "mappings": [],
+              "decimals": 2,
+              "noValue": "No traffic"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 31,
+          "type": "timeseries",
+          "title": "Requests per minute — successful vs. problems",
+          "description": "Green = answered normally. Orange = rejected because the request was wrong (for example a missing field, 4xx). Red = the app failed (5xx) - this is what should stay at zero.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 57,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"prod\",route!~\"/health.*\",status_code!~\"4..|5..\"}[5m])) * 60",
+              "legendFormat": "Successful",
+              "refId": "A",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"prod\",route!~\"/health.*\",status_code=~\"4..\"}[5m])) * 60) or on() (vector(0) and on() (sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"prod\",route!~\"/health.*\"}[5m])) > 0))",
+              "legendFormat": "Rejected (bad request)",
+              "refId": "B",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"prod\",route!~\"/health.*\",status_code=~\"5..\"}[5m])) * 60) or on() (vector(0) and on() (sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"prod\",route!~\"/health.*\"}[5m])) > 0))",
+              "legendFormat": "Server errors",
+              "refId": "C",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqpm",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "gradientMode": "none",
+                "showPoints": "never",
+                "spanNulls": true,
+                "axisSoftMin": 0,
+                "lineInterpolation": "smooth",
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "color": {
+                "mode": "palette-classic"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              },
+              "min": 0,
+              "decimals": 1
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Successful"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "green"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Rejected (bad request)"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "orange"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Server errors"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "red"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 32,
+          "type": "timeseries",
+          "title": "Response time",
+          "description": "How long users waited for an answer. 'Typical' = half of the requests were faster. 'Slowest 5%' = the waiting time of the slowest requests. The dashed line marks 1 second.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 57,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "histogram_quantile(0.50, sum by (le) (rate(opsflow_http_request_duration_seconds_bucket{team=\"vega\",env=\"prod\",route!~\"/health.*\"}[5m]))) and on() (sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"prod\",route!~\"/health.*\"}[5m])) > 0)",
+              "legendFormat": "Typical request",
+              "refId": "A",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(opsflow_http_request_duration_seconds_bucket{team=\"vega\",env=\"prod\",route!~\"/health.*\"}[5m]))) and on() (sum(rate(opsflow_http_requests_total{team=\"vega\",env=\"prod\",route!~\"/health.*\"}[5m])) > 0)",
+              "legendFormat": "Slowest 5%",
+              "refId": "B",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "gradientMode": "none",
+                "showPoints": "never",
+                "spanNulls": true,
+                "axisSoftMin": 0,
+                "lineInterpolation": "smooth",
+                "thresholdsStyle": {
+                  "mode": "dashed"
+                }
+              },
+              "color": {
+                "mode": "palette-classic"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              },
+              "min": 0,
+              "decimals": 2
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Typical request"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Slowest 5%"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "purple"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 33,
+          "type": "row",
+          "title": "PROD · 2 · Cluster — are the app's containers healthy?",
+          "collapsed": false,
+          "panels": [],
+          "gridPos": {
+            "x": 0,
+            "y": 65,
+            "w": 24,
+            "h": 1
+          }
+        },
+        {
+          "id": 34,
+          "type": "stat",
+          "title": "Backend copies ready",
+          "description": "The backend does the work behind the screens. We run 2 copies, so one can fail or be updated without users noticing. Green = 2 or more, yellow = only 1, red = none.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 66,
+            "w": 4,
+            "h": 5
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(kube_deployment_status_replicas_available{team=\"vega\",env=\"prod\",namespace=\"opsflow-prod\",deployment=\"opsflow-backend\"}) or vector(0)",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "#EAB839",
+                    "value": 1
+                  },
+                  {
+                    "color": "green",
+                    "value": 2
+                  }
+                ]
+              },
+              "mappings": [],
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 35,
+          "type": "stat",
+          "title": "Website copies ready",
+          "description": "The website (frontend) is the screen users see. Also 2 copies. Green = 2 or more, yellow = only 1, red = none.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 4,
+            "y": 66,
+            "w": 4,
+            "h": 5
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(kube_deployment_status_replicas_available{team=\"vega\",env=\"prod\",namespace=\"opsflow-prod\",deployment=\"opsflow-frontend\"}) or vector(0)",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "#EAB839",
+                    "value": 1
+                  },
+                  {
+                    "color": "green",
+                    "value": 2
+                  }
+                ]
+              },
+              "mappings": [],
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 36,
+          "type": "stat",
+          "title": "Database",
+          "description": "The MySQL database that stores products and orders. Ready = it accepts connections.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 8,
+            "y": 66,
+            "w": 4,
+            "h": 5
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(sum(kube_statefulset_status_replicas_ready{team=\"vega\",env=\"prod\",namespace=\"opsflow-prod\",statefulset=\"mysql\"}) or vector(0)) > bool 0",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              },
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "1": {
+                      "text": "Ready",
+                      "color": "green",
+                      "index": 0
+                    },
+                    "0": {
+                      "text": "Not ready",
+                      "color": "red",
+                      "index": 1
+                    }
+                  }
+                }
+              ]
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 37,
+          "type": "stat",
+          "title": "Containers with a problem",
+          "description": "Containers that are waiting, failed, or running but not ready to take work. Should be 0. It can show 1 for a few seconds during an update - that is normal.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 66,
+            "w": 4,
+            "h": 5
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "(count(kube_pod_status_phase{team=\"vega\",env=\"prod\",namespace=\"opsflow-prod\",phase=~\"Pending|Failed|Unknown\"} == 1) or vector(0)) + (count((kube_pod_status_ready{team=\"vega\",env=\"prod\",namespace=\"opsflow-prod\",condition=\"true\"} == 0) and on(pod) (kube_pod_status_phase{team=\"vega\",env=\"prod\",namespace=\"opsflow-prod\",phase=\"Running\"} == 1)) or vector(0))",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              },
+              "mappings": [],
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 38,
+          "type": "stat",
+          "title": "Restarts in the last hour",
+          "description": "How often a container crashed and Kubernetes restarted it automatically. 0 is normal. A number that keeps growing means something keeps failing.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 66,
+            "w": 4,
+            "h": 5
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "round(sum(increase(kube_pod_container_status_restarts_total{team=\"vega\",env=\"prod\",namespace=\"opsflow-prod\"}[1h]))) or vector(0)",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "#EAB839",
+                    "value": 1
+                  },
+                  {
+                    "color": "red",
+                    "value": 3
+                  }
+                ]
+              },
+              "mappings": [],
+              "decimals": 0
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 39,
+          "type": "stat",
+          "title": "Fresh data from PROD",
+          "description": "Yes = the team monitoring (in the DEV VM) is receiving PROD's numbers over the secure link. No = the PROD numbers on this page are old; the 'PROD metrics path down' alert fires.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 20,
+            "y": 66,
+            "w": 4,
+            "h": 5
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(up{team=\"vega\",job=\"prod-federation\"}) or vector(0)",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              },
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "1": {
+                      "text": "Yes",
+                      "color": "green",
+                      "index": 0
+                    },
+                    "0": {
+                      "text": "No",
+                      "color": "red",
+                      "index": 1
+                    }
+                  }
+                }
+              ]
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value",
+            "justifyMode": "center",
+            "orientation": "auto",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 40,
+          "type": "state-timeline",
+          "title": "Each container over time (green = ready, red = not ready)",
+          "description": "One line per container (pod). Green = ready to serve. Red = starting, stopping or broken. During an update you will see a new line turn green before an old one disappears.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 71,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "kube_pod_status_ready{team=\"vega\",env=\"prod\",namespace=\"opsflow-prod\",condition=\"true\"} and on(pod) (kube_pod_status_phase{team=\"vega\",env=\"prod\",namespace=\"opsflow-prod\",phase=~\"Running|Pending|Failed|Unknown\"} == 1)",
+              "legendFormat": "{{pod}}",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              },
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "1": {
+                      "text": "Ready",
+                      "color": "green",
+                      "index": 0
+                    },
+                    "0": {
+                      "text": "Not ready",
+                      "color": "red",
+                      "index": 1
+                    }
+                  }
+                }
+              ],
+              "custom": {
+                "fillOpacity": 80,
+                "lineWidth": 0
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "showValue": "never",
+            "mergeValues": true,
+            "rowHeight": 0.8,
+            "alignValue": "left",
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": false
+            },
+            "tooltip": {
+              "mode": "single"
+            }
+          }
+        },
+        {
+          "id": 41,
+          "type": "timeseries",
+          "title": "Ready copies of each part",
+          "description": "How many copies of each part were ready over time. A drop shows when something failed or was being updated.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 71,
+            "w": 12,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(kube_deployment_status_replicas_available{team=\"vega\",env=\"prod\",namespace=\"opsflow-prod\",deployment=\"opsflow-backend\"})",
+              "legendFormat": "Backend",
+              "refId": "A",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(kube_deployment_status_replicas_available{team=\"vega\",env=\"prod\",namespace=\"opsflow-prod\",deployment=\"opsflow-frontend\"})",
+              "legendFormat": "Website",
+              "refId": "B",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(kube_statefulset_status_replicas_ready{team=\"vega\",env=\"prod\",namespace=\"opsflow-prod\",statefulset=\"mysql\"})",
+              "legendFormat": "Database",
+              "refId": "C",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "gradientMode": "none",
+                "showPoints": "never",
+                "spanNulls": true,
+                "axisSoftMin": 0,
+                "lineInterpolation": "stepAfter",
+                "thresholdsStyle": {
+                  "mode": "off"
+                }
+              },
+              "color": {
+                "mode": "palette-classic"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  }
+                ]
+              },
+              "min": 0,
+              "decimals": 0
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Backend"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Website"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "green"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Database"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "orange"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": 42,
+          "type": "row",
+          "title": "PROD · 3 · Server machine — does the computer have enough power?",
+          "collapsed": false,
+          "panels": [],
+          "gridPos": {
+            "x": 0,
+            "y": 79,
+            "w": 24,
+            "h": 1
+          }
+        },
+        {
+          "id": 43,
+          "type": "gauge",
+          "title": "Processor (CPU) in use",
+          "description": "How busy the processor of the AWS EC2 server is. Under 70% is comfortable. Over 85% for a long time means the server is too small.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 80,
+            "w": 6,
+            "h": 6
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{team=\"vega\",env=\"prod\",job=\"node-exporter\",mode=\"idle\"}[5m])))",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "decimals": 0,
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "#EAB839",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              },
+              "noValue": "No data"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdMarkers": true,
+            "showThresholdLabels": false
+          }
+        },
+        {
+          "id": 44,
+          "type": "gauge",
+          "title": "Memory (RAM) in use",
+          "description": "How much of the memory of the AWS EC2 server is in use. Over 85% risks containers being stopped for lack of memory.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 6,
+            "y": 80,
+            "w": 6,
+            "h": 6
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100 * (1 - sum(node_memory_MemAvailable_bytes{team=\"vega\",env=\"prod\",job=\"node-exporter\"}) / sum(node_memory_MemTotal_bytes{team=\"vega\",env=\"prod\",job=\"node-exporter\"}))",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "decimals": 0,
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "#EAB839",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              },
+              "noValue": "No data"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdMarkers": true,
+            "showThresholdLabels": false
+          }
+        },
+        {
+          "id": 45,
+          "type": "gauge",
+          "title": "Disk space in use",
+          "description": "How full the main disk of the AWS EC2 server is (images, database, logs). Over 85% needs cleaning up or a bigger disk.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 80,
+            "w": 6,
+            "h": 6
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100 * (1 - sum(node_filesystem_avail_bytes{team=\"vega\",env=\"prod\",job=\"node-exporter\",mountpoint=\"/\"}) / sum(node_filesystem_size_bytes{team=\"vega\",env=\"prod\",job=\"node-exporter\",mountpoint=\"/\"}))",
+              "legendFormat": "",
+              "refId": "A",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "min": 0,
+              "max": 100,
+              "decimals": 0,
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "#EAB839",
+                    "value": 70
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              },
+              "noValue": "No data"
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "showThresholdMarkers": true,
+            "showThresholdLabels": false
+          }
+        },
+        {
+          "id": 46,
+          "type": "stat",
+          "title": "Server size",
+          "description": "The size of the AWS EC2 server: processor cores, total memory, total disk, and how long it has been running since the last restart.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 18,
+            "y": 80,
+            "w": 6,
+            "h": 6
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "count(node_cpu_seconds_total{team=\"vega\",env=\"prod\",job=\"node-exporter\",mode=\"idle\"})",
+              "legendFormat": "Processor cores",
+              "refId": "A",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(node_memory_MemTotal_bytes{team=\"vega\",env=\"prod\",job=\"node-exporter\"})",
+              "legendFormat": "Memory",
+              "refId": "B",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "sum(node_filesystem_size_bytes{team=\"vega\",env=\"prod\",job=\"node-exporter\",mountpoint=\"/\"})",
+              "legendFormat": "Disk",
+              "refId": "C",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "time() - max(node_boot_time_seconds{team=\"vega\",env=\"prod\",job=\"node-exporter\"})",
+              "legendFormat": "Running for",
+              "refId": "D",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "none",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "blue",
+                    "value": null
+                  }
+                ]
+              },
+              "mappings": [],
+              "noValue": "No data"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "A"
+                },
+                "properties": [
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "B"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "bytes"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "C"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "bytes"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 0
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byFrameRefID",
+                  "options": "D"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "dtdurations"
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "none",
+            "graphMode": "none",
+            "textMode": "value_and_name",
+            "justifyMode": "center",
+            "orientation": "horizontal",
+            "wideLayout": true,
+            "showPercentChange": false
+          }
+        },
+        {
+          "id": 47,
+          "type": "timeseries",
+          "title": "Processor, memory and disk use over time",
+          "description": "The same three numbers as above, over time. The dashed red line marks 85% - staying above it means the server needs more capacity.",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 86,
+            "w": 24,
+            "h": 8
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{team=\"vega\",env=\"prod\",job=\"node-exporter\",mode=\"idle\"}[5m])))",
+              "legendFormat": "Processor",
+              "refId": "A",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100 * (1 - sum(node_memory_MemAvailable_bytes{team=\"vega\",env=\"prod\",job=\"node-exporter\"}) / sum(node_memory_MemTotal_bytes{team=\"vega\",env=\"prod\",job=\"node-exporter\"}))",
+              "legendFormat": "Memory",
+              "refId": "B",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              },
+              "expr": "100 * (1 - sum(node_filesystem_avail_bytes{team=\"vega\",env=\"prod\",job=\"node-exporter\",mountpoint=\"/\"}) / sum(node_filesystem_size_bytes{team=\"vega\",env=\"prod\",job=\"node-exporter\",mountpoint=\"/\"}))",
+              "legendFormat": "Disk",
+              "refId": "C",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percent",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 2,
+                "fillOpacity": 10,
+                "gradientMode": "none",
+                "showPoints": "never",
+                "spanNulls": true,
+                "axisSoftMin": 0,
+                "lineInterpolation": "smooth",
+                "thresholdsStyle": {
+                  "mode": "dashed"
+                }
+              },
+              "color": {
+                "mode": "palette-classic"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 85
+                  }
+                ]
+              },
+              "min": 0,
+              "max": 100,
+              "decimals": 0
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Processor"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "blue"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Memory"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "purple"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Disk"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "orange"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
         }
-      ],
-      "description": "Team dashboard comparing DEV and PROD from real collected metrics (D5-01.1). Health-check traffic excluded from API panels. Red markers = availability alert firing (D5-01.2)."
+      ]
     }
 ---
 apiVersion: v1
