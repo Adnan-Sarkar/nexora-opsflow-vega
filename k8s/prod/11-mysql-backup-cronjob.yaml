@@ -1,0 +1,99 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: mysql-s3-backup
+  namespace: opsflow-prod
+  labels:
+    app: mysql-backup
+    app.kubernetes.io/part-of: opsflow
+    team: vega
+    env: prod
+spec:
+  schedule: "0 */6 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels:
+            app: mysql-backup
+            team: vega
+            env: prod
+        spec:
+          hostNetwork: true
+          dnsPolicy: ClusterFirstWithHostNet
+          restartPolicy: Never
+          volumes:
+            - name: backup-tmp
+              emptyDir:
+                sizeLimit: 500Mi
+          initContainers:
+            - name: mysqldump
+              image: mysql:8.4
+              imagePullPolicy: IfNotPresent
+              resources:
+                requests:
+                  cpu: "100m"
+                  memory: "128Mi"
+                limits:
+                  cpu: "500m"
+                  memory: "256Mi"
+              env:
+                - name: MYSQL_DATABASE
+                  valueFrom:
+                    secretKeyRef:
+                      name: mysql-credentials
+                      key: MYSQL_DATABASE
+                - name: MYSQL_PWD
+                  valueFrom:
+                    secretKeyRef:
+                      name: mysql-credentials
+                      key: MYSQL_ROOT_PASSWORD
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -euo pipefail
+                  rm -f /backup/*.sql.gz /backup/*.tmp
+                  TS=$(date -u +"%Y%m%dT%H%M%SZ")
+                  FILE="/backup/opsflow-prod-${TS}.sql.gz"
+                  mysqldump -h mysql.opsflow-prod.svc.cluster.local -P 3306 \
+                    -u root \
+                    --single-transaction --routines --triggers --no-tablespaces \
+                    "${MYSQL_DATABASE}" | gzip -9 > "${FILE}.tmp"
+                  gzip -t "${FILE}.tmp"
+                  gunzip -c "${FILE}.tmp" | tail -n 1 | grep -q "Dump completed"
+                  mv "${FILE}.tmp" "${FILE}"
+                  ls -lh "${FILE}"
+              volumeMounts:
+                - name: backup-tmp
+                  mountPath: /backup
+          containers:
+            - name: s3-upload
+              image: amazon/aws-cli:2.22.0
+              resources:
+                requests:
+                  cpu: "100m"
+                  memory: "128Mi"
+                limits:
+                  cpu: "500m"
+                  memory: "256Mi"
+              env:
+                - name: AWS_DEFAULT_REGION
+                  value: "us-east-2"
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -euo pipefail
+                  FILE=$(ls -1 /backup/opsflow-prod-*.sql.gz | head -n 1)
+                  BASENAME=$(basename "${FILE}")
+                  aws s3 cp "${FILE}" "s3://nexora-vega-backups-4821/prod/${BASENAME}" --only-show-errors
+                  aws s3 ls "s3://nexora-vega-backups-4821/prod/${BASENAME}"
+              volumeMounts:
+                - name: backup-tmp
+                  mountPath: /backup
