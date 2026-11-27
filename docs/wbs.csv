@@ -1,0 +1,115 @@
+WBS — Nexora OpsFlow v1.0 go-live · Team T06 Vega · Mon 23 – Fri 27 Nov 2026,,,,,,,,,,,,,,,
+#,Modules (Epic),Features (Work item / Story),Task ID,Tasks,Deliverable / Evidence,"Ramiza
+(man-hour)","Tanvir
+(man-hour)","Adnan
+(man-hour)","Total
+(man-hour)",Owner (Redmine assignee),Priority,Start date,Due date,Target version,Handbook ref
+,,,,,,,,,,,,,,,
+1,"Day 1 · Mobilise, Plan & Design",,,,,2.75,3.50,3.25,9.50,                     Epic — owner: Ramiza (creates Epics),High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,"§6 · cut-off 17:00 (repo 11:00, plan 15:00)"
+,,"D1-01 Repository & access
+Owner: Tanvir",D1-01.1,"Import OpsFlow, set upstream remote, add teammates + engineering lead",Repo URL + collaborator list (due 11:00),0.00,1.00,0.00,1.00,Tanvir,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,,,D1-01.2,"Repository hygiene: .gitignore, .gitattributes, docs/ folder, repository rules",".gitignore, docs/repository-rules.md, merged PR",0.00,0.50,0.00,0.50,Tanvir,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,,"D1-02 Understand the engagement
+Owner: Tanvir",D1-02.1,"Split handbook, Redmine guide and repo study; run the walkthrough","Walkthrough held; each engineer explains client, product, week, assessment",0.00,0.00,0.50,0.50,Adnan,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,,,D1-02.2,Run backend tests locally (npm test),Backend test result,0.00,0.00,0.50,0.50,Adnan,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,,,D1-02.3,Assumptions log in docs/,docs/assumptions-log.md merged (due 15:00),0.00,0.00,0.25,0.25,Adnan,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,,,D1-02.4,Knowledge Sharing record in Redmine wiki,Wiki: Knowledge Sharing page,0.00,0.00,0.25,0.25,Adnan,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,,"D1-03 WBS & Redmine plan
+Owner: All",D1-03.1,WBS in docs/ (xlsx + csv),docs/wbs.xlsx + docs/wbs.csv merged (due 15:00),0.25,0.00,0.00,0.25,All,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,,,D1-03.2,"Redmine: 5 Epics + 22 Stories (version, parent, watchers, criteria)",Issues list link,0.75,0.00,0.00,0.75,All,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,,,D1-03.3,"Redmine: Tasks with owner, estimate and dates",Issues list link,1.25,0.00,0.00,1.25,All,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,,,D1-03.4,Redmine: relations (precedes/blocks) and Gantt check,Gantt link (plan due 15:00),0.25,0.00,0.00,0.25,All,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,,,D1-03.5,Redmine wiki: start page + Daily Stand-ups page,Wiki pages with Day 1 entry,0.25,0.00,0.00,0.25,All,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,,"D1-04 Architecture design & DR-1
+Owner: Adnan",D1-04.1,"Network and security-group design (CIDR 10.16.0.0/16, ports, sources)",Table used in diagram v1,0.00,0.00,0.25,0.25,Adnan,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,,,D1-04.2,Architecture diagram v1 in draw.io (source + PNG),docs/architecture-v1.drawio + .png,0.00,0.00,1.00,1.00,Adnan,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,,,D1-04.3,DR-1 draft: K3s vs Kind vs Minikube,docs/dr-1-kubernetes-distribution.md,0.00,0.00,0.50,0.50,Adnan,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,,"D1-05 DEV VM foundation
+Owner: Ramiza",D1-05.1,"Vagrantfile: Ubuntu VM, 4 vCPU / 8 GB, host-only IP",dev-vm/Vagrantfile,0.00,0.50,0.00,0.50,Ramiza,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,,,D1-05.2,Shell provisioning: single-node K3s,dev-vm/scripts/provision-k3s.sh,0.00,1.00,0.00,1.00,Ramiza,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,,,D1-05.3,"Rebuild test: vagrant destroy + vagrant up, node Ready",Rebuild output + kubectl get nodes,0.00,0.50,0.00,0.50,Ramiza,High,2026-11-23,2026-11-23,D1 · Mon 23 Nov,§6
+,"Day 2 · Containers, DEV Kubernetes & Jenkins",,,,,,,,,,,,,,
+2,,,,,,5.50,7.00,6.50,19.00,Epic — owner: Ramiza (creates Epics),High,2026-11-24,2026-11-24,D2 · Tue 24 Nov,§7 · cut-off 17:00
+,,"D2-01 Frontend & backend containerisation
+Owner: Ramiza",D2-01.1,"Backend Dockerfile + .dockerignore (minimal base, non-root)","Dockerfile, image runs",2.00,0.00,0.00,2.00,Ramiza,High,2026-11-24,2026-11-24,D2 · Tue 24 Nov,§7
+,,,D2-01.2,"Frontend Dockerfile + .dockerignore (multi-stage, non-root static server)","Dockerfile, image runs",2.50,0.00,0.00,2.50,Ramiza,High,2026-11-24,2026-11-24,D2 · Tue 24 Nov,§7
+,,,D2-01.3,Version tags; record image sizes and run-as user; images available to K3s,Image sizes + user per container,1.00,0.00,0.00,1.00,Ramiza,High,2026-11-24,2026-11-24,D2 · Tue 24 Nov,§7
+,,"D2-02 Kubernetes deployment in DEV
+Owner: Tanvir",D2-02.1,"Namespace opsflow-dev, ConfigMaps and Secrets",Manifests in repo,0.00,1.00,0.00,1.00,Tanvir,High,2026-11-24,2026-11-24,D2 · Tue 24 Nov,§7
+,,,D2-02.2,"Backend + frontend Deployments and Services; probes, requests, limits",All pods ready output,0.00,2.00,0.00,2.00,Ramiza,High,2026-11-24,2026-11-24,D2 · Tue 24 Nov,§7
+,,,D2-02.3,Reachable from host browser; DR-1 updated with measured resource use,Browser check + DR-1 update,0.00,1.00,0.00,1.00,Adnan,High,2026-11-24,2026-11-24,D2 · Tue 24 Nov,§7
+,,"D2-03 MySQL integration & persistence
+Owner: Tanvir",D2-03.1,"MySQL StatefulSet, PVC, Secret and schema/seed initialisation",Manifests; backend connected,0.00,2.00,0.00,2.00,Tanvir,High,2026-11-24,2026-11-24,D2 · Tue 24 Nov,§7
+,,,D2-03.2,Persistence test: UI order survives MySQL pod delete/recreate,Before-and-after evidence,0.00,1.00,0.00,1.00,Tanvir,High,2026-11-24,2026-11-24,D2 · Tue 24 Nov,§7
+,,"D2-04 Jenkins & first pipeline
+Owner: Adnan",D2-04.1,Jenkins in the DEV VM installed as code,Provisioning script,0.00,0.00,2.50,2.50,Adnan,High,2026-11-24,2026-11-24,D2 · Tue 24 Nov,§7
+,,,D2-04.2,Read-only GitHub credential in Jenkins credential store,Credential names (never values),0.00,0.00,0.75,0.75,Adnan,High,2026-11-24,2026-11-24,D2 · Tue 24 Nov,§7
+,,,D2-04.3,"Jenkinsfile: poll main, run backend tests, build both images",Jenkinsfile in repo,0.00,0.00,2.50,2.50,Adnan,High,2026-11-24,2026-11-24,D2 · Tue 24 Nov,§7
+,,,D2-04.4,First successful pipeline run triggered by a merge to main,Link to first successful run,0.00,0.00,0.75,0.75,Adnan,High,2026-11-24,2026-11-24,D2 · Tue 24 Nov,§7
+,,,,,,,,,,,,,,,
+3,Day 3 · Secure Pipeline & AWS Platform,,,,,7.00,7.00,5.50,19.50,Epic — owner: Ramiza (creates Epics),High,2026-11-25,2026-11-25,D3 · Wed 25 Nov,§8 · cut-off 17:00
+,,,D3-01.1,Tag images with short commit ID and traceable version,Image tags traceable to commit,0.00,1.00,0.00,1.00,Tanvir,High,2026-11-25,2026-11-25,D3 · Wed 25 Nov,§8
+,,,D3-01.2,Trivy scan stage with severity gate; archive reports,Trivy reports in Jenkins,0.00,2.00,0.00,2.00,Tanvir,High,2026-11-25,2026-11-25,D3 · Wed 25 Nov,§8
+,,,D3-01.3,DR-2 and Trivy triage table v1,"docs/dr-2-*.md, docs/trivy-triage.md",0.00,1.50,0.00,1.50,Tanvir,High,2026-11-25,2026-11-25,D3 · Wed 25 Nov,§8
+,,"D3-02 Automated DEV deployment & verification
+Owner: ",D3-02.1,Deploy stage: exact built image to DEV + rollout status,Pipeline stage,0.00,0.00,2.00,2.00,Adnan,High,2026-11-25,2026-11-25,D3 · Wed 25 Nov,§8
+,,,D3-02.2,"Verification: readiness, health endpoint, functional smoke test",Successful end-to-end run,0.00,0.00,2.50,2.50,Adnan,High,2026-11-25,2026-11-25,D3 · Wed 25 Nov,§8
+,,,D3-02.3,Deliberately failed run showing the pipeline stops,Link to failed run,0.00,0.00,1.00,1.00,Adnan,High,2026-11-25,2026-11-25,D3 · Wed 25 Nov,§8
+,,"D3-03 Terraform: network, security & IAM
+Owner: ramiza",D3-03.1,"Terraform skeleton: provider, variables, outputs, tags, state outside Git",Terraform code,1.00,0.00,0.00,1.00,Ramiza,High,2026-11-25,2026-11-25,D3 · Wed 25 Nov,§8
+,,,D3-03.2,"VPC 10.16.0.0/16, public subnet, internet gateway, route table",Plan/apply output,1.25,0.00,0.00,1.25,Ramiza,High,2026-11-25,2026-11-25,D3 · Wed 25 Nov,§8
+,,,D3-03.3,Security groups per §5.3 + least-privilege IAM role and instance profile,SG rules + tags,1.75,0.00,0.00,1.75,Ramiza,High,2026-11-25,2026-11-25,D3 · Wed 25 Nov,§8
+,,"D3-04 EC2 & Kubernetes on PROD
+Owner: ramiza",D3-04.1,EC2 + EBS via Terraform; automated K3s install,Running PROD cluster,2.00,0.00,0.00,2.00,Ramiza,High,2026-11-25,2026-11-25,D3 · Wed 25 Nov,§8
+,,,D3-04.2,Reboot test: cluster returns with no manual steps,Reboot test evidence,0.50,0.00,0.00,0.50,Ramiza,High,2026-11-25,2026-11-25,D3 · Wed 25 Nov,§8
+,,,D3-04.3,DR-1 final + cost record started,"DR-1 final, docs/cost-record.md",0.50,0.00,0.00,0.50,Ramiza,High,2026-11-25,2026-11-25,D3 · Wed 25 Nov,§8
+,,"D3-05 Amazon ECR integration
+Owner: tanvir",D3-05.1,ECR repositories opsflow-vega-frontend/-backend + lifecycle policy,ECR image list,0.00,1.00,0.00,1.00,Tanvir,High,2026-11-25,2026-11-25,D3 · Wed 25 Nov,§8
+,,,D3-05.2,Pipeline publishes images; PROD pulls without long-lived keys,Pull from ECR works,0.00,1.50,0.00,1.50,Tanvir,High,2026-11-25,2026-11-25,D3 · Wed 25 Nov,§8
+,,,,,,,,,,,,,,,
+4,c,,,,,6.50,6.50,7.00,20.00,Epic — owner: Ramiza (creates Epics),High,2026-11-26,2026-11-26,D4 · Thu 26 Nov,§9 · cut-off 17:00
+,,"D4-01 PROD application & MySQL
+Owner: Tanvir",D4-01.1,Namespace opsflow-prod; PROD ConfigMaps and Secrets (own values),Manifests,0.00,0.00,1.00,1.00,Adnan,High,2026-11-26,2026-11-26,D4 · Thu 26 Nov,§9
+,,,D4-01.2,MySQL on EBS-backed storage; order survives MySQL pod restart,Persistence evidence,0.00,0.00,1.50,1.50,Adnan,High,2026-11-26,2026-11-26,D4 · Thu 26 Nov,§9
+,,,D4-01.3,"Frontend/backend 2+ replicas, probes, limits; approved ranges only",Replica + exposure evidence,0.00,0.00,1.00,1.00,Adnan,High,2026-11-26,2026-11-26,D4 · Thu 26 Nov,§9
+,,"D4-02 Pipeline promotion to PROD
+Owner: Adnan",D4-02.1,Release-tag (v1.0.x) trigger + manual approval stage,Jenkinsfile,0.00,1.50,0.00,1.50,Tanvir,High,2026-11-26,2026-11-26,D4 · Thu 26 Nov,§9
+,,,D4-02.2,Secure Jenkins access to PROD + DR-3,docs/dr-3-prod-access.md,0.00,1.50,0.00,1.50,Tanvir,High,2026-11-26,2026-11-26,D4 · Thu 26 Nov,§9
+,,,D4-02.3,Promote same digest to PROD + verification; v1.0.0 release record,"Run link, DEV/PROD digest comparison",0.00,2.00,0.00,2.00,Tanvir,High,2026-11-26,2026-11-26,D4 · Thu 26 Nov,§9
+,,,D4-02.4,"Runbook started: start, stop and release procedures",docs/runbook.md,0.00,1.50,0.00,1.50,Tanvir,High,2026-11-26,2026-11-26,D4 · Thu 26 Nov,§9
+,,"D4-03 CloudWatch metrics, logs & alarm
+Owner: Adnan",D4-03.1,Instance CPU + status checks; one app log source with short retention,Log extract with DB connection messages,0.00,0.00,2.00,2.00,Adnan,High,2026-11-26,2026-11-26,D4 · Thu 26 Nov,§9
+,,,D4-03.2,Alarm with automatic EC2 recovery (+ any justified alarm),Alarm configuration,0.00,0.00,1.50,1.50,Adnan,High,2026-11-26,2026-11-26,D4 · Thu 26 Nov,§9
+,,"D4-04 Team monitoring platform
+Owner: Ramiza",D4-04.1,Prometheus + Grafana deployed as code outside PROD,Monitoring code in repo,2.50,0.00,0.00,2.50,Ramiza,High,2026-11-26,2026-11-26,D4 · Thu 26 Nov,§9
+,,,D4-04.2,Scrape DEV and PROD securely; team/env labels; all targets up,Prometheus targets page,2.50,0.00,0.00,2.50,Ramiza,High,2026-11-26,2026-11-26,D4 · Thu 26 Nov,§9
+,,,D4-04.3,DR-4 monitoring connectivity,docs/dr-4-*.md,1.50,0.00,0.00,1.50,Ramiza,High,2026-11-26,2026-11-26,D4 · Thu 26 Nov,§9
+,,,,,,,,,,,,,,,
+5,"Day 5 · Reliability, Resilience & Release Freeze",,,,,6.00,4.50,6.50,17.00,Epic — owner: Ramiza (creates Epics),High,2026-11-27,2026-11-27,D5 · Fri 27 Nov,§10 · cut-off 16:30 (release freeze)
+,,"D5-01 Grafana dashboards & alert
+Owner: Ramiza",D5-01.1,Dashboard 'Nexora OpsFlow — Team Vega' comparing DEV and PROD,Grafana dashboard,1.50,0.00,0.00,1.50,Ramiza,High,2026-11-27,2026-11-27,D5 · Fri 27 Nov,§10
+,,,D5-01.2,Availability alert tested firing and resolving,Timestamps fired/resolved,1.00,0.00,0.00,1.00,Ramiza,High,2026-11-27,2026-11-27,D5 · Fri 27 Nov,§10
+,,"D5-02 Rolling update, scaling & rollback
+Owner: Ramiza",D5-02.1,Zero-downtime release; scale out and in,Release evidence,1.25,0.00,0.00,1.25,Ramiza,High,2026-11-27,2026-11-27,D5 · Fri 27 Nov,§10
+,,,D5-02.2,Bad release rolled back; rollback record with timings,docs/rollback-record.md,1.75,0.00,0.00,1.75,Ramiza,High,2026-11-27,2026-11-27,D5 · Fri 27 Nov,§10
+,,"D5-03 MySQL backup & restore
+Owner: Tanvir",D5-03.1,Backup stored off the instance + DR-5,docs/dr-5-*.md,0.00,2.00,0.00,2.00,Tanvir,High,2026-11-27,2026-11-27,D5 · Fri 27 Nov,§10
+,,,D5-03.2,Restore into a controlled target; verify records; state RPO,docs/backup-restore-record.md,0.00,2.00,0.00,2.00,Tanvir,High,2026-11-27,2026-11-27,D5 · Fri 27 Nov,§10
+,,"D5-04 Resilience tests, documentation & freeze
+Owner: Adnan",D5-04.1,"Pod-kill, database-restart and instance-reboot tests with measured RTO",Resilience test log,0.00,0.00,1.50,1.50,Adnan,High,2026-11-27,2026-11-27,D5 · Fri 27 Nov,§10
+,,,D5-04.2,Timed rebuild from Terraform + runbook,Timed rebuild record,0.00,0.00,1.50,1.50,Adnan,High,2026-11-27,2026-11-27,D5 · Fri 27 Nov,§10
+,,,D5-04.3,"Runbook final, Hardening Roadmap, diagram v2, decision log",docs/ files,0.00,0.00,2.00,2.00,Adnan,High,2026-11-27,2026-11-27,D5 · Fri 27 Nov,§10
+,,,D5-04.4,"RELEASE.md, release-declaration ticket, tag v1.0-prr",Tag + commit ID (by 16:30),0.00,0.00,1.00,1.00,Adnan,High,2026-11-27,2026-11-27,D5 · Fri 27 Nov,§10
+,,,D5-04.5,Engineer reflection — Ramiza (written by Ramiza),docs/reflection-ramiza.md,0.50,0.00,0.00,0.50,Ramiza,Normal,2026-11-27,2026-11-27,D5 · Fri 27 Nov,§10
+,,,D5-04.6,Engineer reflection — Tanvir (written by Tanvir),docs/reflection-tanvir.md,0.00,0.50,0.00,0.50,Tanvir,Normal,2026-11-27,2026-11-27,D5 · Fri 27 Nov,§10
+,,,D5-04.7,Engineer reflection — Adnan (written by Adnan),docs/reflection-adnan.md,0.00,0.00,0.50,0.50,Adnan,Normal,2026-11-27,2026-11-27,D5 · Fri 27 Nov,§10
+,,,,,,,,,,,,,,,
+,,,,,Total (man-hour),27.75,28.50,28.75,85.00,,,,,,
+,,,,,"Total (man-day, 7 h/day)",3.96,4.07,4.11,12.14,,,,,,
+,,,,,,,,,,,,,,,
+,,,,,Notes,,,,,,,,,,
+,,,,,Hours are planned effort per engineer; 7 working hours/day (Redmine Usage Guide §3.1). Log actual time daily on Tasks only.,,,,,,,,,,
+,,,,,Every work item (Feature) is owned whole by one engineer: all its Tasks carry the same assignee.,,,,,,,,,,
+,,,,,"Only exception: the three reflections under D5-04, each written by its own engineer (Handbook §10.3, §4.7).",,,,,,,,,,
+,,,,,Day 1 is sized for the afternoon (stand-up started 14:00). Day 5 work must be done by the 16:30 freeze.,,,,,,,,,,
+,,,,,Source of work items and deliverables: Project Handbook §6.2–§10.3; ticket structure: Redmine Usage Guide §2–§3.,,,,,,,,,,
